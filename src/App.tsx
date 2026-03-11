@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import {
   Building2,
   AlertTriangle,
@@ -18,7 +18,23 @@ import {
   Eye,
   RefreshCw,
   CheckCircle2,
-  Info
+  Info,
+  X,
+  Download,
+  ChevronDown,
+  ChevronUp,
+  TrendingUp,
+  Search,
+  Bell,
+  Settings,
+  Moon,
+  Sun,
+  Filter,
+  Plus,
+  Edit3,
+  ExternalLink,
+  Copy,
+  Check
 } from 'lucide-react';
 
 // ============================================
@@ -32,7 +48,7 @@ const portfolioData = {
   occupancy: 94.2,
   properties: 8,
   totalSqFt: 425000,
-  walt: 4.8, // Weighted Average Lease Term in years
+  walt: 4.8,
   loanBalance: 32500000,
   loanMaturity: '2027-03-15',
   currentRate: 5.25,
@@ -40,28 +56,102 @@ const portfolioData = {
 };
 
 const properties = [
-  { id: 1, name: 'Meridian Tower', type: 'Office', sqFt: 85000, occupancy: 96, noi: 892000, value: 11600000 },
-  { id: 2, name: 'Riverside Commons', type: 'Retail', sqFt: 62000, occupancy: 88, noi: 485000, value: 6300000 },
-  { id: 3, name: 'Industrial Park 7', type: 'Industrial', sqFt: 120000, occupancy: 100, noi: 720000, value: 9350000 },
-  { id: 4, name: 'Tech Campus East', type: 'Office', sqFt: 45000, occupancy: 92, noi: 562000, value: 7300000 },
-  { id: 5, name: 'Harbor Logistics', type: 'Industrial', sqFt: 78000, occupancy: 100, noi: 468000, value: 6100000 },
-  { id: 6, name: 'Downtown Mixed-Use', type: 'Mixed', sqFt: 35000, occupancy: 89, noi: 723000, value: 9350000 },
+  { id: 1, name: 'Meridian Tower', type: 'Office', sqFt: 85000, occupancy: 96, noi: 892000, value: 11600000, address: '100 Financial District, San Francisco, CA', built: 2018 },
+  { id: 2, name: 'Riverside Commons', type: 'Retail', sqFt: 62000, occupancy: 88, noi: 485000, value: 6300000, address: '2500 Riverside Dr, Austin, TX', built: 2015 },
+  { id: 3, name: 'Industrial Park 7', type: 'Industrial', sqFt: 120000, occupancy: 100, noi: 720000, value: 9350000, address: '7000 Logistics Way, Phoenix, AZ', built: 2020 },
+  { id: 4, name: 'Tech Campus East', type: 'Office', sqFt: 45000, occupancy: 92, noi: 562000, value: 7300000, address: '500 Innovation Blvd, Seattle, WA', built: 2019 },
+  { id: 5, name: 'Harbor Logistics', type: 'Industrial', sqFt: 78000, occupancy: 100, noi: 468000, value: 6100000, address: '1200 Harbor Rd, Long Beach, CA', built: 2021 },
+  { id: 6, name: 'Downtown Mixed-Use', type: 'Mixed', sqFt: 35000, occupancy: 89, noi: 723000, value: 9350000, address: '800 Main Street, Denver, CO', built: 2017 },
 ];
 
 const leases = [
-  { tenant: 'Apex Technologies', property: 'Meridian Tower', sqFt: 25000, monthlyRent: 62500, expiry: '2026-08-31', status: 'current' },
-  { tenant: 'Global Logistics Inc', property: 'Industrial Park 7', sqFt: 45000, monthlyRent: 31500, expiry: '2029-12-31', status: 'current' },
-  { tenant: 'RetailCo Brands', property: 'Riverside Commons', sqFt: 18000, monthlyRent: 45000, expiry: '2025-06-30', status: 'expiring' },
-  { tenant: 'MedTech Solutions', property: 'Tech Campus East', sqFt: 12000, monthlyRent: 36000, expiry: '2027-03-31', status: 'current' },
-  { tenant: 'Urban Fitness', property: 'Downtown Mixed-Use', sqFt: 8000, monthlyRent: 28000, expiry: '2025-09-30', status: 'expiring' },
-  { tenant: 'CloudScale Systems', property: 'Meridian Tower', sqFt: 18000, monthlyRent: 45000, expiry: '2028-01-31', status: 'current' },
+  { id: 1, tenant: 'Apex Technologies', property: 'Meridian Tower', sqFt: 25000, monthlyRent: 62500, expiry: '2026-08-31', status: 'current', contact: 'John Smith', email: 'jsmith@apex.com' },
+  { id: 2, tenant: 'Global Logistics Inc', property: 'Industrial Park 7', sqFt: 45000, monthlyRent: 31500, expiry: '2029-12-31', status: 'current', contact: 'Sarah Chen', email: 'schen@globallog.com' },
+  { id: 3, tenant: 'RetailCo Brands', property: 'Riverside Commons', sqFt: 18000, monthlyRent: 45000, expiry: '2025-06-30', status: 'expiring', contact: 'Mike Johnson', email: 'mjohnson@retailco.com' },
+  { id: 4, tenant: 'MedTech Solutions', property: 'Tech Campus East', sqFt: 12000, monthlyRent: 36000, expiry: '2027-03-31', status: 'current', contact: 'Dr. Lisa Park', email: 'lpark@medtech.com' },
+  { id: 5, tenant: 'Urban Fitness', property: 'Downtown Mixed-Use', sqFt: 8000, monthlyRent: 28000, expiry: '2025-09-30', status: 'expiring', contact: 'Tom Wilson', email: 'twilson@urbanfit.com' },
+  { id: 6, tenant: 'CloudScale Systems', property: 'Meridian Tower', sqFt: 18000, monthlyRent: 45000, expiry: '2028-01-31', status: 'current', contact: 'Amy Zhang', email: 'azhang@cloudscale.io' },
 ];
 
 const investors = [
-  { name: 'Blackstone RE Fund IV', equity: 12500000, ownership: 25, distributions: 875000, transparencyScore: 98 },
-  { name: 'Pacific Capital Partners', equity: 8750000, ownership: 17.5, distributions: 612500, transparencyScore: 95 },
-  { name: 'Individual Accredited LP', equity: 3750000, ownership: 7.5, distributions: 262500, transparencyScore: 92 },
+  { id: 1, name: 'Blackstone RE Fund IV', equity: 12500000, ownership: 25, distributions: 875000, transparencyScore: 98, ytdReturn: 8.2, since: '2020-01-15' },
+  { id: 2, name: 'Pacific Capital Partners', equity: 8750000, ownership: 17.5, distributions: 612500, transparencyScore: 95, ytdReturn: 7.8, since: '2020-03-01' },
+  { id: 3, name: 'Individual Accredited LP', equity: 3750000, ownership: 7.5, distributions: 262500, transparencyScore: 92, ytdReturn: 7.5, since: '2021-06-15' },
 ];
+
+const distributionHistory = [
+  { date: '2025-03-01', amount: 87500, type: 'Quarterly' },
+  { date: '2024-12-01', amount: 87500, type: 'Quarterly' },
+  { date: '2024-09-01', amount: 87500, type: 'Quarterly' },
+  { date: '2024-06-01', amount: 87500, type: 'Quarterly' },
+  { date: '2024-03-01', amount: 85000, type: 'Quarterly' },
+  { date: '2023-12-01', amount: 85000, type: 'Quarterly' },
+];
+
+const aiSources = [
+  { type: 'Financial', count: 245, items: ['Q4 2024 P&L', 'Monthly rent rolls', 'Bank statements', 'CAM reconciliations'] },
+  { type: 'Operational', count: 312, items: ['Work orders', 'Maintenance logs', 'Vendor invoices', 'Inspection reports'] },
+  { type: 'Market', count: 156, items: ['CoStar reports', 'CBRE outlook', 'Local vacancy data', 'Comp sales'] },
+  { type: 'Lease', count: 134, items: ['Active leases', 'LOIs', 'Renewal notices', 'Tenant communications'] },
+];
+
+// ============================================
+// MODAL COMPONENT
+// ============================================
+
+const Modal = ({ isOpen, onClose, title, children, size = 'md' }: {
+  isOpen: boolean;
+  onClose: () => void;
+  title: string;
+  children: React.ReactNode;
+  size?: 'sm' | 'md' | 'lg' | 'xl';
+}) => {
+  if (!isOpen) return null;
+
+  const sizeClasses = {
+    sm: 'max-w-md',
+    md: 'max-w-2xl',
+    lg: 'max-w-4xl',
+    xl: 'max-w-6xl'
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
+      <div className={`relative bg-[#12121a] border border-[#2a2a3a] rounded-xl w-full ${sizeClasses[size]} max-h-[90vh] overflow-hidden flex flex-col`}>
+        <div className="flex justify-between items-center p-5 border-b border-[#2a2a3a]">
+          <h2 className="text-xl font-semibold text-white">{title}</h2>
+          <button onClick={onClose} className="text-[#a0a0b0] hover:text-white transition-colors">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <div className="p-5 overflow-y-auto">
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ============================================
+// TOAST NOTIFICATION
+// ============================================
+
+const Toast = ({ message, type, onClose }: { message: string; type: 'success' | 'error' | 'info'; onClose: () => void }) => {
+  const bgColor = type === 'success' ? 'bg-emerald-500' : type === 'error' ? 'bg-red-500' : 'bg-blue-500';
+  
+  return (
+    <div className={`fixed bottom-4 right-4 ${bgColor} text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 z-50 animate-slide-up`}>
+      {type === 'success' && <CheckCircle2 className="w-5 h-5" />}
+      {type === 'error' && <X className="w-5 h-5" />}
+      {type === 'info' && <Info className="w-5 h-5" />}
+      <span>{message}</span>
+      <button onClick={onClose} className="ml-2 hover:opacity-80">
+        <X className="w-4 h-4" />
+      </button>
+    </div>
+  );
+};
 
 // ============================================
 // COMPONENTS
@@ -75,7 +165,8 @@ const MetricCard = ({
   icon: Icon, 
   trend, 
   trendValue,
-  accentColor = 'blue'
+  accentColor = 'blue',
+  onClick
 }: {
   title: string;
   value: string;
@@ -84,6 +175,7 @@ const MetricCard = ({
   trend?: 'up' | 'down';
   trendValue?: string;
   accentColor?: 'blue' | 'green' | 'yellow' | 'red';
+  onClick?: () => void;
 }) => {
   const colorMap = {
     blue: 'text-blue-400',
@@ -93,7 +185,10 @@ const MetricCard = ({
   };
 
   return (
-    <div className="bg-[#12121a] border border-[#2a2a3a] rounded-lg p-5 hover:border-[#3a3a4a] transition-colors">
+    <div 
+      className={`bg-[#12121a] border border-[#2a2a3a] rounded-lg p-5 hover:border-[#3a3a4a] transition-colors ${onClick ? 'cursor-pointer' : ''}`}
+      onClick={onClick}
+    >
       <div className="flex justify-between items-start mb-3">
         <span className="text-[#a0a0b0] text-sm font-medium">{title}</span>
         <Icon className={`w-5 h-5 ${colorMap[accentColor]}`} />
@@ -116,11 +211,13 @@ const MetricCard = ({
 const RefiRiskGauge = ({ 
   loanMaturity, 
   currentRate, 
-  marketRate 
+  marketRate,
+  onViewDetails
 }: { 
   loanMaturity: string; 
   currentRate: number; 
   marketRate: number;
+  onViewDetails: () => void;
 }) => {
   const maturityDate = new Date(loanMaturity);
   const today = new Date();
@@ -149,10 +246,9 @@ const RefiRiskGauge = ({
     <div className="bg-[#12121a] border border-[#2a2a3a] rounded-lg p-5">
       <div className="flex justify-between items-center mb-4">
         <h3 className="text-white font-semibold">Refi-Risk Score</h3>
-        <AlertTriangle className={`w-5 h-5 text-${risk.color}-400`} style={{ color: colorMap[risk.color] }} />
+        <AlertTriangle className="w-5 h-5" style={{ color: colorMap[risk.color] }} />
       </div>
       
-      {/* Gauge */}
       <div className="relative h-4 bg-[#1a1a24] rounded-full overflow-hidden mb-4">
         <div 
           className="absolute inset-y-0 left-0 rounded-full transition-all duration-500"
@@ -162,7 +258,7 @@ const RefiRiskGauge = ({
           }}
         />
         <div 
-          className="absolute top-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full shadow-lg border-2"
+          className="absolute top-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full shadow-lg border-2 transition-all duration-500"
           style={{ 
             left: `calc(${compositeRisk}% - 6px)`,
             borderColor: colorMap[risk.color]
@@ -200,15 +296,23 @@ const RefiRiskGauge = ({
           <span className="text-red-400">+{rateDelta.toFixed(2)}%</span>
         </div>
       </div>
+
+      <button 
+        onClick={onViewDetails}
+        className="w-full mt-4 py-2 bg-[#1a1a24] hover:bg-[#2a2a3a] text-white text-sm rounded-lg transition-colors flex items-center justify-center gap-2"
+      >
+        <TrendingUp className="w-4 h-4" />
+        View Refinancing Options
+      </button>
     </div>
   );
 };
 
 // Document Upload Component
-const DocumentUpload = () => {
+const DocumentUpload = ({ onUploadComplete }: { onUploadComplete: (data: object) => void }) => {
   const [isDragging, setIsDragging] = useState(false);
   const [uploadedFiles, setUploadedFiles] = useState<{ name: string; status: string; extractedData?: object }[]>([]);
-  const [, setProcessing] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleDrag = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -228,17 +332,15 @@ const DocumentUpload = () => {
   }, []);
 
   const simulateExtraction = (fileName: string) => {
-    setProcessing(true);
-    // Simulate AI extraction delay
     setTimeout(() => {
       const mockExtractedData = {
-        documentType: fileName.includes('T-12') ? 'T-12 Statement' : 'Rent Roll',
-        extractedTenants: 12,
-        totalSqFt: 85000,
-        grossPotentialRent: '$2,450,000',
-        vacancyLoss: '$147,000',
-        effectiveGrossIncome: '$2,303,000',
-        confidence: '94.2%'
+        documentType: fileName.toLowerCase().includes('t-12') || fileName.toLowerCase().includes('t12') ? 'T-12 Statement' : 'Rent Roll',
+        extractedTenants: Math.floor(Math.random() * 10) + 8,
+        totalSqFt: Math.floor(Math.random() * 50000) + 50000,
+        grossPotentialRent: `$${(Math.random() * 1000000 + 1500000).toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`,
+        vacancyLoss: `$${(Math.random() * 100000 + 50000).toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`,
+        effectiveGrossIncome: `$${(Math.random() * 1000000 + 1400000).toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`,
+        confidence: `${(Math.random() * 5 + 92).toFixed(1)}%`
       };
       
       setUploadedFiles(prev => prev.map(f => 
@@ -246,22 +348,38 @@ const DocumentUpload = () => {
           ? { ...f, status: 'extracted', extractedData: mockExtractedData }
           : f
       ));
-      setProcessing(false);
-    }, 2000);
+      onUploadComplete(mockExtractedData);
+    }, 2500);
+  };
+
+  const processFiles = (files: FileList | File[]) => {
+    Array.from(files).forEach(file => {
+      const newFile = { name: file.name, status: 'processing' };
+      setUploadedFiles(prev => [...prev, newFile]);
+      simulateExtraction(file.name);
+    });
   };
 
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
     setIsDragging(false);
-
-    const files = Array.from(e.dataTransfer.files);
-    files.forEach(file => {
-      const newFile = { name: file.name, status: 'processing' };
-      setUploadedFiles(prev => [...prev, newFile]);
-      simulateExtraction(file.name);
-    });
+    processFiles(e.dataTransfer.files);
   }, []);
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      processFiles(e.target.files);
+    }
+  };
+
+  const handleClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const removeFile = (fileName: string) => {
+    setUploadedFiles(prev => prev.filter(f => f.name !== fileName));
+  };
 
   return (
     <div className="bg-[#12121a] border border-[#2a2a3a] rounded-lg p-5">
@@ -273,11 +391,21 @@ const DocumentUpload = () => {
         <span className="text-xs text-[#a0a0b0] bg-[#1a1a24] px-2 py-1 rounded">AI-Powered</span>
       </div>
 
+      <input
+        ref={fileInputRef}
+        type="file"
+        className="hidden"
+        accept=".pdf,.xlsx,.xls,.csv"
+        multiple
+        onChange={handleFileSelect}
+      />
+
       <div
         onDragEnter={handleDragIn}
         onDragLeave={handleDragOut}
         onDragOver={handleDrag}
         onDrop={handleDrop}
+        onClick={handleClick}
         className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors cursor-pointer ${
           isDragging 
             ? 'border-blue-400 bg-blue-400/10' 
@@ -293,7 +421,7 @@ const DocumentUpload = () => {
         <div className="mt-4 space-y-2">
           {uploadedFiles.map((file, idx) => (
             <div key={idx} className="flex items-center gap-3 bg-[#1a1a24] rounded-lg p-3">
-              <FileText className="w-5 h-5 text-blue-400" />
+              <FileText className="w-5 h-5 text-blue-400 flex-shrink-0" />
               <div className="flex-1 min-w-0">
                 <p className="text-white text-sm truncate">{file.name}</p>
                 {file.status === 'processing' && (
@@ -309,6 +437,12 @@ const DocumentUpload = () => {
                   </p>
                 )}
               </div>
+              <button 
+                onClick={(e) => { e.stopPropagation(); removeFile(file.name); }}
+                className="text-[#a0a0b0] hover:text-red-400 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
           ))}
         </div>
@@ -325,14 +459,9 @@ const DocumentUpload = () => {
 };
 
 // Investor Portal Component
-const InvestorPortal = () => {
+const InvestorPortal = ({ onViewDetails }: { onViewDetails: (investor: typeof investors[0]) => void }) => {
   const [selectedInvestor, setSelectedInvestor] = useState(investors[0]);
-
-  const getTransparencyColor = (score: number) => {
-    if (score >= 95) return 'emerald';
-    if (score >= 85) return 'amber';
-    return 'red';
-  };
+  const [showDistributions, setShowDistributions] = useState(false);
 
   return (
     <div className="bg-[#12121a] border border-[#2a2a3a] rounded-lg p-5">
@@ -344,7 +473,10 @@ const InvestorPortal = () => {
         <select 
           className="bg-[#1a1a24] border border-[#2a2a3a] rounded px-3 py-1.5 text-sm text-white focus:outline-none focus:border-blue-400"
           value={selectedInvestor.name}
-          onChange={(e) => setSelectedInvestor(investors.find(i => i.name === e.target.value) || investors[0])}
+          onChange={(e) => {
+            const inv = investors.find(i => i.name === e.target.value);
+            if (inv) setSelectedInvestor(inv);
+          }}
         >
           {investors.map(inv => (
             <option key={inv.name} value={inv.name}>{inv.name}</option>
@@ -358,17 +490,35 @@ const InvestorPortal = () => {
           <p className="text-xl font-bold text-white">${(selectedInvestor.equity / 1000000).toFixed(2)}M</p>
           <p className="text-xs text-emerald-400">{selectedInvestor.ownership}% ownership</p>
         </div>
-        <div className="bg-[#1a1a24] rounded-lg p-4">
-          <p className="text-[#a0a0b0] text-xs mb-1">YTD Distributions</p>
+        <div 
+          className="bg-[#1a1a24] rounded-lg p-4 cursor-pointer hover:bg-[#1f1f2a] transition-colors"
+          onClick={() => setShowDistributions(!showDistributions)}
+        >
+          <p className="text-[#a0a0b0] text-xs mb-1 flex items-center gap-1">
+            YTD Distributions
+            {showDistributions ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+          </p>
           <p className="text-xl font-bold text-emerald-400">${(selectedInvestor.distributions / 1000).toFixed(0)}K</p>
-          <p className="text-xs text-[#a0a0b0]">7.0% yield</p>
+          <p className="text-xs text-[#a0a0b0]">{selectedInvestor.ytdReturn}% yield</p>
         </div>
       </div>
+
+      {showDistributions && (
+        <div className="mb-4 bg-[#1a1a24] rounded-lg p-3 space-y-2">
+          <p className="text-xs text-[#a0a0b0] font-medium mb-2">Distribution History</p>
+          {distributionHistory.slice(0, 4).map((dist, idx) => (
+            <div key={idx} className="flex justify-between text-sm">
+              <span className="text-[#a0a0b0]">{new Date(dist.date).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}</span>
+              <span className="text-white">${(dist.amount).toLocaleString()}</span>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="bg-[#1a1a24] rounded-lg p-4">
         <div className="flex justify-between items-center mb-2">
           <p className="text-[#a0a0b0] text-sm">Transparency Rating</p>
-          <span className={`text-${getTransparencyColor(selectedInvestor.transparencyScore)}-400`}>
+          <span className={`${selectedInvestor.transparencyScore >= 95 ? 'text-emerald-400' : selectedInvestor.transparencyScore >= 85 ? 'text-amber-400' : 'text-red-400'}`}>
             {selectedInvestor.transparencyScore}/100
           </span>
         </div>
@@ -391,14 +541,24 @@ const InvestorPortal = () => {
           </span>
         </div>
       </div>
+
+      <button 
+        onClick={() => onViewDetails(selectedInvestor)}
+        className="w-full mt-4 py-2 bg-purple-500/20 hover:bg-purple-500/30 text-purple-400 text-sm rounded-lg transition-colors flex items-center justify-center gap-2"
+      >
+        <Eye className="w-4 h-4" />
+        View Full Portfolio
+      </button>
     </div>
   );
 };
 
 // AI Narrative Widget
-const AINarrative = () => {
-  const narrative = `
-**Monthly Portfolio Update — March 2025**
+const AINarrative = ({ onViewSources }: { onViewSources: () => void }) => {
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const narrative = `**Monthly Portfolio Update — March 2025**
 
 📊 **Financial Performance**
 Portfolio NOI increased 3.2% MoM to $3.85M, driven by new lease at Tech Campus East (+$12K/mo). Cap rate compression in industrial assets offset by rising office vacancy concerns.
@@ -412,8 +572,18 @@ Portfolio NOI increased 3.2% MoM to $3.85M, driven by new lease at Tech Campus E
 24 work orders completed (avg resolution: 2.1 days). Preventive maintenance compliance at 94%. Flagged: Meridian Tower elevator modernization recommended for FY26 CapEx.
 
 📈 **Market Intel**
-Industrial demand remains robust (+12% YoY rental growth). Office sublease inventory increasing in CBD. Retail traffic recovering to 89% of pre-pandemic levels.
-  `.trim();
+Industrial demand remains robust (+12% YoY rental growth). Office sublease inventory increasing in CBD. Retail traffic recovering to 89% of pre-pandemic levels.`;
+
+  const handleRefresh = () => {
+    setIsRefreshing(true);
+    setTimeout(() => setIsRefreshing(false), 2000);
+  };
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(narrative.replace(/\*\*/g, ''));
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
 
   return (
     <div className="bg-[#12121a] border border-[#2a2a3a] rounded-lg p-5">
@@ -422,12 +592,28 @@ Industrial demand remains robust (+12% YoY rental growth). Office sublease inven
           <Activity className="w-5 h-5 text-cyan-400" />
           AI-Generated Monthly Update
         </h3>
-        <span className="text-xs text-cyan-400 bg-cyan-400/10 px-2 py-1 rounded flex items-center gap-1">
-          <Zap className="w-3 h-3" /> Auto-Generated
-        </span>
+        <div className="flex items-center gap-2">
+          <button 
+            onClick={handleRefresh}
+            className="p-1.5 hover:bg-[#1a1a24] rounded transition-colors"
+            title="Regenerate"
+          >
+            <RefreshCw className={`w-4 h-4 text-[#a0a0b0] ${isRefreshing ? 'animate-spin' : ''}`} />
+          </button>
+          <button 
+            onClick={handleCopy}
+            className="p-1.5 hover:bg-[#1a1a24] rounded transition-colors"
+            title="Copy"
+          >
+            {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4 text-[#a0a0b0]" />}
+          </button>
+          <span className="text-xs text-cyan-400 bg-cyan-400/10 px-2 py-1 rounded flex items-center gap-1">
+            <Zap className="w-3 h-3" /> Auto-Generated
+          </span>
+        </div>
       </div>
 
-      <div className="prose prose-invert prose-sm max-w-none">
+      <div className={`prose prose-invert prose-sm max-w-none ${isRefreshing ? 'opacity-50' : ''}`}>
         {narrative.split('\n').map((line, idx) => {
           if (line.startsWith('**') && line.endsWith('**')) {
             return <h4 key={idx} className="text-white font-semibold mt-4 mb-2">{line.replace(/\*\*/g, '')}</h4>;
@@ -438,13 +624,17 @@ Industrial demand remains robust (+12% YoY rental growth). Office sublease inven
           if (line.startsWith('-')) {
             return <p key={idx} className="text-[#a0a0b0] text-sm ml-4 my-1">{line}</p>;
           }
+          if (line.trim() === '') return null;
           return <p key={idx} className="text-[#a0a0b0] text-sm my-1">{line}</p>;
         })}
       </div>
 
       <div className="mt-4 pt-4 border-t border-[#2a2a3a] flex items-center justify-between">
         <span className="text-xs text-[#a0a0b0]">Generated from 847 data points • Mar 10, 2025</span>
-        <button className="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1">
+        <button 
+          onClick={onViewSources}
+          className="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1"
+        >
           <Eye className="w-3 h-3" /> View Sources
         </button>
       </div>
@@ -453,7 +643,29 @@ Industrial demand remains robust (+12% YoY rental growth). Office sublease inven
 };
 
 // Properties Table
-const PropertiesTable = () => {
+const PropertiesTable = ({ onViewAll, onSelectProperty }: { onViewAll: () => void; onSelectProperty: (prop: typeof properties[0]) => void }) => {
+  const [sortField, setSortField] = useState<'name' | 'noi' | 'occupancy' | 'value'>('value');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+
+  const sortedProperties = [...properties].sort((a, b) => {
+    const mult = sortDir === 'asc' ? 1 : -1;
+    return (a[sortField] > b[sortField] ? 1 : -1) * mult;
+  });
+
+  const handleSort = (field: typeof sortField) => {
+    if (field === sortField) {
+      setSortDir(sortDir === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      setSortDir('desc');
+    }
+  };
+
+  const SortIcon = ({ field }: { field: typeof sortField }) => {
+    if (sortField !== field) return null;
+    return sortDir === 'asc' ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />;
+  };
+
   return (
     <div className="bg-[#12121a] border border-[#2a2a3a] rounded-lg p-5">
       <div className="flex justify-between items-center mb-4">
@@ -461,24 +673,53 @@ const PropertiesTable = () => {
           <Building2 className="w-5 h-5 text-amber-400" />
           Property Overview
         </h3>
-        <button className="text-xs text-blue-400 hover:text-blue-300">View All →</button>
+        <button 
+          onClick={onViewAll}
+          className="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1"
+        >
+          View All <ExternalLink className="w-3 h-3" />
+        </button>
       </div>
 
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="text-[#a0a0b0] border-b border-[#2a2a3a]">
-              <th className="text-left py-3 font-medium">Property</th>
+              <th 
+                className="text-left py-3 font-medium cursor-pointer hover:text-white"
+                onClick={() => handleSort('name')}
+              >
+                <span className="flex items-center gap-1">Property <SortIcon field="name" /></span>
+              </th>
               <th className="text-left py-3 font-medium">Type</th>
               <th className="text-right py-3 font-medium">Sq Ft</th>
-              <th className="text-right py-3 font-medium">Occ %</th>
-              <th className="text-right py-3 font-medium">NOI</th>
-              <th className="text-right py-3 font-medium">Value</th>
+              <th 
+                className="text-right py-3 font-medium cursor-pointer hover:text-white"
+                onClick={() => handleSort('occupancy')}
+              >
+                <span className="flex items-center justify-end gap-1">Occ % <SortIcon field="occupancy" /></span>
+              </th>
+              <th 
+                className="text-right py-3 font-medium cursor-pointer hover:text-white"
+                onClick={() => handleSort('noi')}
+              >
+                <span className="flex items-center justify-end gap-1">NOI <SortIcon field="noi" /></span>
+              </th>
+              <th 
+                className="text-right py-3 font-medium cursor-pointer hover:text-white"
+                onClick={() => handleSort('value')}
+              >
+                <span className="flex items-center justify-end gap-1">Value <SortIcon field="value" /></span>
+              </th>
             </tr>
           </thead>
           <tbody>
-            {properties.map((prop) => (
-              <tr key={prop.id} className="border-b border-[#1a1a24] hover:bg-[#1a1a24] transition-colors">
+            {sortedProperties.map((prop) => (
+              <tr 
+                key={prop.id} 
+                className="border-b border-[#1a1a24] hover:bg-[#1a1a24] transition-colors cursor-pointer"
+                onClick={() => onSelectProperty(prop)}
+              >
                 <td className="py-3 text-white font-medium">{prop.name}</td>
                 <td className="py-3">
                   <span className={`px-2 py-0.5 rounded text-xs ${
@@ -507,8 +748,12 @@ const PropertiesTable = () => {
   );
 };
 
-// Lease Expiration Component
-const LeaseExpirations = () => {
+// Lease Expirations Component
+const LeaseExpirations = ({ onViewLease }: { onViewLease: (lease: typeof leases[0]) => void }) => {
+  const [filter, setFilter] = useState<'all' | 'expiring'>('all');
+  
+  const filteredLeases = filter === 'all' ? leases : leases.filter(l => l.status === 'expiring');
+
   return (
     <div className="bg-[#12121a] border border-[#2a2a3a] rounded-lg p-5">
       <div className="flex justify-between items-center mb-4">
@@ -516,22 +761,38 @@ const LeaseExpirations = () => {
           <Calendar className="w-5 h-5 text-rose-400" />
           Lease Expirations
         </h3>
-        <span className="text-xs text-amber-400 bg-amber-400/10 px-2 py-1 rounded">
-          2 expiring soon
-        </span>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setFilter('all')}
+            className={`px-2 py-1 text-xs rounded ${filter === 'all' ? 'bg-blue-500/20 text-blue-400' : 'text-[#a0a0b0] hover:text-white'}`}
+          >
+            All
+          </button>
+          <button
+            onClick={() => setFilter('expiring')}
+            className={`px-2 py-1 text-xs rounded flex items-center gap-1 ${filter === 'expiring' ? 'bg-amber-500/20 text-amber-400' : 'text-[#a0a0b0] hover:text-white'}`}
+          >
+            <AlertTriangle className="w-3 h-3" />
+            Expiring
+          </button>
+        </div>
       </div>
 
-      <div className="space-y-3">
-        {leases.map((lease, idx) => (
-          <div key={idx} className="flex items-center gap-3 p-3 bg-[#1a1a24] rounded-lg">
-            <div className={`w-2 h-2 rounded-full ${
+      <div className="space-y-3 max-h-[320px] overflow-y-auto">
+        {filteredLeases.map((lease) => (
+          <div 
+            key={lease.id} 
+            className="flex items-center gap-3 p-3 bg-[#1a1a24] rounded-lg hover:bg-[#1f1f2a] transition-colors cursor-pointer"
+            onClick={() => onViewLease(lease)}
+          >
+            <div className={`w-2 h-2 rounded-full flex-shrink-0 ${
               lease.status === 'expiring' ? 'bg-amber-400' : 'bg-emerald-400'
             }`} />
             <div className="flex-1 min-w-0">
               <p className="text-white text-sm font-medium truncate">{lease.tenant}</p>
               <p className="text-xs text-[#a0a0b0]">{lease.property} • {lease.sqFt.toLocaleString()} SF</p>
             </div>
-            <div className="text-right">
+            <div className="text-right flex-shrink-0">
               <p className="text-white text-sm">${(lease.monthlyRent / 1000).toFixed(1)}K/mo</p>
               <p className={`text-xs ${lease.status === 'expiring' ? 'text-amber-400' : 'text-[#a0a0b0]'}`}>
                 {new Date(lease.expiry).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
@@ -540,6 +801,11 @@ const LeaseExpirations = () => {
           </div>
         ))}
       </div>
+
+      <button className="w-full mt-4 py-2 bg-[#1a1a24] hover:bg-[#2a2a3a] text-white text-sm rounded-lg transition-colors flex items-center justify-center gap-2">
+        <Plus className="w-4 h-4" />
+        Add New Lease
+      </button>
     </div>
   );
 };
@@ -549,32 +815,144 @@ const LeaseExpirations = () => {
 // ============================================
 
 function App() {
+  const [activeTab, setActiveTab] = useState<'portfolio' | 'analytics' | 'reports'>('portfolio');
+  const [darkMode, setDarkMode] = useState(true);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
+  
+  // Modals
+  const [propertyModal, setPropertyModal] = useState<typeof properties[0] | null>(null);
+  const [leaseModal, setLeaseModal] = useState<typeof leases[0] | null>(null);
+  const [investorModal, setInvestorModal] = useState<typeof investors[0] | null>(null);
+  const [sourcesModal, setSourcesModal] = useState(false);
+  const [refiModal, setRefiModal] = useState(false);
+  const [allPropertiesModal, setAllPropertiesModal] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const showToast = (message: string, type: 'success' | 'error' | 'info' = 'info') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  const handleExport = () => {
+    const data = {
+      portfolio: portfolioData,
+      properties,
+      leases,
+      investors,
+      exportDate: new Date().toISOString()
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `vantage-portfolio-export-${new Date().toISOString().split('T')[0]}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Portfolio data exported successfully', 'success');
+  };
+
+  const notifications = [
+    { id: 1, title: 'Lease Expiring Soon', message: 'RetailCo Brands lease expires in 90 days', time: '2h ago', type: 'warning' },
+    { id: 2, title: 'Document Processed', message: 'Q4 Rent Roll extraction complete', time: '5h ago', type: 'success' },
+    { id: 3, title: 'Market Alert', message: 'Industrial cap rates compressed 15bps', time: '1d ago', type: 'info' },
+  ];
+
   return (
-    <div className="min-h-screen bg-[#0a0a0f] text-white">
+    <div className={`min-h-screen ${darkMode ? 'bg-[#0a0a0f] text-white' : 'bg-gray-50 text-gray-900'}`}>
       {/* Header */}
-      <header className="border-b border-[#2a2a3a] bg-[#0a0a0f]/80 backdrop-blur-sm sticky top-0 z-50">
+      <header className={`border-b ${darkMode ? 'border-[#2a2a3a] bg-[#0a0a0f]/80' : 'border-gray-200 bg-white/80'} backdrop-blur-sm sticky top-0 z-40`}>
         <div className="max-w-[1600px] mx-auto px-6 py-4 flex justify-between items-center">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
               <BarChart3 className="w-6 h-6 text-white" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-white">HireUp</h1>
-              <p className="text-xs text-[#a0a0b0]">Asset Intelligence Platform</p>
+              <h1 className="text-xl font-bold">Vantage</h1>
+              <p className={`text-xs ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>Asset Intelligence Platform</p>
             </div>
           </div>
-          <div className="flex items-center gap-4">
-            <button className="px-4 py-2 text-sm text-[#a0a0b0] hover:text-white transition-colors">
-              Portfolio
+
+          {/* Search */}
+          <div className="flex-1 max-w-md mx-8">
+            <div className={`relative ${darkMode ? 'bg-[#12121a]' : 'bg-gray-100'} rounded-lg`}>
+              <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-400'}`} />
+              <input
+                type="text"
+                placeholder="Search properties, tenants, documents..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className={`w-full pl-10 pr-4 py-2 ${darkMode ? 'bg-transparent text-white placeholder-[#a0a0b0]' : 'bg-transparent text-gray-900 placeholder-gray-400'} text-sm focus:outline-none`}
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {['portfolio', 'analytics', 'reports'].map((tab) => (
+              <button
+                key={tab}
+                onClick={() => setActiveTab(tab as typeof activeTab)}
+                className={`px-4 py-2 text-sm capitalize transition-colors ${
+                  activeTab === tab 
+                    ? 'text-blue-400' 
+                    : darkMode ? 'text-[#a0a0b0] hover:text-white' : 'text-gray-500 hover:text-gray-900'
+                }`}
+              >
+                {tab}
+              </button>
+            ))}
+            <div className={`w-px h-6 ${darkMode ? 'bg-[#2a2a3a]' : 'bg-gray-200'}`} />
+            
+            {/* Dark mode toggle */}
+            <button 
+              onClick={() => setDarkMode(!darkMode)}
+              className={`p-2 rounded-lg transition-colors ${darkMode ? 'hover:bg-[#1a1a24]' : 'hover:bg-gray-100'}`}
+            >
+              {darkMode ? <Sun className="w-5 h-5 text-[#a0a0b0]" /> : <Moon className="w-5 h-5 text-gray-500" />}
             </button>
-            <button className="px-4 py-2 text-sm text-[#a0a0b0] hover:text-white transition-colors">
-              Analytics
+
+            {/* Notifications */}
+            <div className="relative">
+              <button 
+                onClick={() => setShowNotifications(!showNotifications)}
+                className={`p-2 rounded-lg transition-colors relative ${darkMode ? 'hover:bg-[#1a1a24]' : 'hover:bg-gray-100'}`}
+              >
+                <Bell className={`w-5 h-5 ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`} />
+                <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full" />
+              </button>
+              
+              {showNotifications && (
+                <div className={`absolute right-0 mt-2 w-80 ${darkMode ? 'bg-[#12121a] border-[#2a2a3a]' : 'bg-white border-gray-200'} border rounded-lg shadow-xl`}>
+                  <div className={`p-3 border-b ${darkMode ? 'border-[#2a2a3a]' : 'border-gray-200'}`}>
+                    <h3 className="font-semibold">Notifications</h3>
+                  </div>
+                  <div className="max-h-80 overflow-y-auto">
+                    {notifications.map(notif => (
+                      <div key={notif.id} className={`p-3 ${darkMode ? 'hover:bg-[#1a1a24]' : 'hover:bg-gray-50'} cursor-pointer border-b ${darkMode ? 'border-[#1a1a24]' : 'border-gray-100'}`}>
+                        <p className="text-sm font-medium">{notif.title}</p>
+                        <p className={`text-xs ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>{notif.message}</p>
+                        <p className={`text-xs ${darkMode ? 'text-[#606070]' : 'text-gray-400'} mt-1`}>{notif.time}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Settings */}
+            <button 
+              onClick={() => setShowSettings(!showSettings)}
+              className={`p-2 rounded-lg transition-colors ${darkMode ? 'hover:bg-[#1a1a24]' : 'hover:bg-gray-100'}`}
+            >
+              <Settings className={`w-5 h-5 ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`} />
             </button>
-            <button className="px-4 py-2 text-sm text-[#a0a0b0] hover:text-white transition-colors">
-              Reports
-            </button>
-            <div className="w-px h-6 bg-[#2a2a3a]" />
-            <button className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white text-sm font-medium rounded-lg transition-colors">
+
+            <button 
+              onClick={handleExport}
+              className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white text-sm font-medium rounded-lg transition-colors flex items-center gap-2"
+            >
+              <Download className="w-4 h-4" />
               Export
             </button>
           </div>
@@ -584,11 +962,11 @@ function App() {
       {/* Main Content */}
       <main className="max-w-[1600px] mx-auto px-6 py-8">
         {/* Portfolio Summary Banner */}
-        <div className="bg-gradient-to-r from-blue-500/10 via-purple-500/10 to-pink-500/10 border border-[#2a2a3a] rounded-xl p-6 mb-8">
+        <div className={`bg-gradient-to-r ${darkMode ? 'from-blue-500/10 via-purple-500/10 to-pink-500/10 border-[#2a2a3a]' : 'from-blue-50 via-purple-50 to-pink-50 border-gray-200'} border rounded-xl p-6 mb-8`}>
           <div className="flex justify-between items-start">
             <div>
-              <p className="text-[#a0a0b0] text-sm mb-1">Total Portfolio Value</p>
-              <h2 className="text-4xl font-bold text-white">${(portfolioData.totalValue / 1000000).toFixed(0)}M</h2>
+              <p className={`text-sm mb-1 ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>Total Portfolio Value</p>
+              <h2 className="text-4xl font-bold">${(portfolioData.totalValue / 1000000).toFixed(0)}M</h2>
               <p className="text-emerald-400 text-sm mt-1 flex items-center gap-1">
                 <ArrowUpRight className="w-4 h-4" />
                 +4.2% YTD
@@ -596,15 +974,15 @@ function App() {
             </div>
             <div className="flex gap-8">
               <div className="text-right">
-                <p className="text-[#a0a0b0] text-xs">Properties</p>
-                <p className="text-2xl font-bold text-white">{portfolioData.properties}</p>
+                <p className={`text-xs ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>Properties</p>
+                <p className="text-2xl font-bold">{portfolioData.properties}</p>
               </div>
               <div className="text-right">
-                <p className="text-[#a0a0b0] text-xs">Total Sq Ft</p>
-                <p className="text-2xl font-bold text-white">{(portfolioData.totalSqFt / 1000).toFixed(0)}K</p>
+                <p className={`text-xs ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>Total Sq Ft</p>
+                <p className="text-2xl font-bold">{(portfolioData.totalSqFt / 1000).toFixed(0)}K</p>
               </div>
               <div className="text-right">
-                <p className="text-[#a0a0b0] text-xs">Occupancy</p>
+                <p className={`text-xs ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>Occupancy</p>
                 <p className="text-2xl font-bold text-emerald-400">{portfolioData.occupancy}%</p>
               </div>
             </div>
@@ -643,6 +1021,7 @@ function App() {
             subValue="65% LTV"
             icon={Shield}
             accentColor="red"
+            onClick={() => setRefiModal(true)}
           />
         </div>
 
@@ -650,8 +1029,11 @@ function App() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left Column */}
           <div className="lg:col-span-2 space-y-6">
-            <PropertiesTable />
-            <AINarrative />
+            <PropertiesTable 
+              onViewAll={() => setAllPropertiesModal(true)} 
+              onSelectProperty={(prop) => setPropertyModal(prop)}
+            />
+            <AINarrative onViewSources={() => setSourcesModal(true)} />
           </div>
 
           {/* Right Column */}
@@ -660,21 +1042,347 @@ function App() {
               loanMaturity={portfolioData.loanMaturity}
               currentRate={portfolioData.currentRate}
               marketRate={portfolioData.marketRate}
+              onViewDetails={() => setRefiModal(true)}
             />
-            <DocumentUpload />
-            <InvestorPortal />
-            <LeaseExpirations />
+            <DocumentUpload onUploadComplete={(data) => showToast(`Extracted ${(data as { extractedTenants: number }).extractedTenants} tenants successfully`, 'success')} />
+            <InvestorPortal onViewDetails={(inv) => setInvestorModal(inv)} />
+            <LeaseExpirations onViewLease={(lease) => setLeaseModal(lease)} />
           </div>
         </div>
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-[#2a2a3a] mt-12">
+      <footer className={`border-t ${darkMode ? 'border-[#2a2a3a]' : 'border-gray-200'} mt-12`}>
         <div className="max-w-[1600px] mx-auto px-6 py-4 flex justify-between items-center">
-          <p className="text-xs text-[#a0a0b0]">© 2025 HireUp Asset Intelligence. All rights reserved.</p>
-          <p className="text-xs text-[#a0a0b0]">Last synced: {new Date().toLocaleString()}</p>
+          <p className={`text-xs ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>© 2025 Vantage Asset Intelligence. All rights reserved.</p>
+          <p className={`text-xs ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>Last synced: {new Date().toLocaleString()}</p>
         </div>
       </footer>
+
+      {/* MODALS */}
+      
+      {/* Property Detail Modal */}
+      <Modal 
+        isOpen={!!propertyModal} 
+        onClose={() => setPropertyModal(null)} 
+        title={propertyModal?.name || 'Property Details'}
+        size="lg"
+      >
+        {propertyModal && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="bg-[#1a1a24] rounded-lg p-4">
+                <p className="text-[#a0a0b0] text-xs mb-1">Type</p>
+                <p className="text-white font-semibold">{propertyModal.type}</p>
+              </div>
+              <div className="bg-[#1a1a24] rounded-lg p-4">
+                <p className="text-[#a0a0b0] text-xs mb-1">Square Feet</p>
+                <p className="text-white font-semibold">{propertyModal.sqFt.toLocaleString()}</p>
+              </div>
+              <div className="bg-[#1a1a24] rounded-lg p-4">
+                <p className="text-[#a0a0b0] text-xs mb-1">Occupancy</p>
+                <p className={`font-semibold ${propertyModal.occupancy >= 95 ? 'text-emerald-400' : propertyModal.occupancy >= 85 ? 'text-amber-400' : 'text-red-400'}`}>{propertyModal.occupancy}%</p>
+              </div>
+              <div className="bg-[#1a1a24] rounded-lg p-4">
+                <p className="text-[#a0a0b0] text-xs mb-1">Built</p>
+                <p className="text-white font-semibold">{propertyModal.built}</p>
+              </div>
+            </div>
+            
+            <div className="grid grid-cols-2 gap-4">
+              <div className="bg-[#1a1a24] rounded-lg p-4">
+                <p className="text-[#a0a0b0] text-xs mb-1">Annual NOI</p>
+                <p className="text-2xl font-bold text-emerald-400">${(propertyModal.noi).toLocaleString()}</p>
+              </div>
+              <div className="bg-[#1a1a24] rounded-lg p-4">
+                <p className="text-[#a0a0b0] text-xs mb-1">Current Value</p>
+                <p className="text-2xl font-bold text-white">${(propertyModal.value / 1000000).toFixed(2)}M</p>
+              </div>
+            </div>
+
+            <div className="bg-[#1a1a24] rounded-lg p-4">
+              <p className="text-[#a0a0b0] text-xs mb-1">Address</p>
+              <p className="text-white">{propertyModal.address}</p>
+            </div>
+
+            <div className="flex gap-3">
+              <button className="flex-1 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors flex items-center justify-center gap-2">
+                <Edit3 className="w-4 h-4" /> Edit Property
+              </button>
+              <button className="flex-1 py-2 bg-[#1a1a24] hover:bg-[#2a2a3a] text-white rounded-lg transition-colors flex items-center justify-center gap-2">
+                <FileText className="w-4 h-4" /> View Documents
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Lease Detail Modal */}
+      <Modal 
+        isOpen={!!leaseModal} 
+        onClose={() => setLeaseModal(null)} 
+        title={`Lease: ${leaseModal?.tenant || ''}`}
+        size="md"
+      >
+        {leaseModal && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="bg-[#1a1a24] rounded-lg p-4">
+                <p className="text-[#a0a0b0] text-xs mb-1">Property</p>
+                <p className="text-white font-semibold">{leaseModal.property}</p>
+              </div>
+              <div className="bg-[#1a1a24] rounded-lg p-4">
+                <p className="text-[#a0a0b0] text-xs mb-1">Square Feet</p>
+                <p className="text-white font-semibold">{leaseModal.sqFt.toLocaleString()}</p>
+              </div>
+              <div className="bg-[#1a1a24] rounded-lg p-4">
+                <p className="text-[#a0a0b0] text-xs mb-1">Monthly Rent</p>
+                <p className="text-emerald-400 font-semibold">${leaseModal.monthlyRent.toLocaleString()}</p>
+              </div>
+              <div className="bg-[#1a1a24] rounded-lg p-4">
+                <p className="text-[#a0a0b0] text-xs mb-1">Expiration</p>
+                <p className={`font-semibold ${leaseModal.status === 'expiring' ? 'text-amber-400' : 'text-white'}`}>
+                  {new Date(leaseModal.expiry).toLocaleDateString()}
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-[#1a1a24] rounded-lg p-4">
+              <p className="text-[#a0a0b0] text-xs mb-2">Contact</p>
+              <p className="text-white font-semibold">{leaseModal.contact}</p>
+              <p className="text-blue-400 text-sm">{leaseModal.email}</p>
+            </div>
+
+            <div className="flex gap-3">
+              <button className="flex-1 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg transition-colors">
+                Initiate Renewal
+              </button>
+              <button className="flex-1 py-2 bg-[#1a1a24] hover:bg-[#2a2a3a] text-white rounded-lg transition-colors">
+                Send Notice
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Investor Detail Modal */}
+      <Modal 
+        isOpen={!!investorModal} 
+        onClose={() => setInvestorModal(null)} 
+        title={`Investor: ${investorModal?.name || ''}`}
+        size="lg"
+      >
+        {investorModal && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-3 gap-4">
+              <div className="bg-[#1a1a24] rounded-lg p-4">
+                <p className="text-[#a0a0b0] text-xs mb-1">Total Equity</p>
+                <p className="text-2xl font-bold text-white">${(investorModal.equity / 1000000).toFixed(2)}M</p>
+              </div>
+              <div className="bg-[#1a1a24] rounded-lg p-4">
+                <p className="text-[#a0a0b0] text-xs mb-1">Ownership</p>
+                <p className="text-2xl font-bold text-blue-400">{investorModal.ownership}%</p>
+              </div>
+              <div className="bg-[#1a1a24] rounded-lg p-4">
+                <p className="text-[#a0a0b0] text-xs mb-1">YTD Return</p>
+                <p className="text-2xl font-bold text-emerald-400">{investorModal.ytdReturn}%</p>
+              </div>
+            </div>
+
+            <div>
+              <h4 className="text-white font-semibold mb-3">Distribution History</h4>
+              <div className="bg-[#1a1a24] rounded-lg divide-y divide-[#2a2a3a]">
+                {distributionHistory.map((dist, idx) => (
+                  <div key={idx} className="flex justify-between p-3">
+                    <span className="text-[#a0a0b0]">{new Date(dist.date).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</span>
+                    <span className="text-white font-medium">${dist.amount.toLocaleString()}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <button className="w-full py-2 bg-purple-500 hover:bg-purple-600 text-white rounded-lg transition-colors flex items-center justify-center gap-2">
+              <Download className="w-4 h-4" /> Download K-1
+            </button>
+          </div>
+        )}
+      </Modal>
+
+      {/* AI Sources Modal */}
+      <Modal 
+        isOpen={sourcesModal} 
+        onClose={() => setSourcesModal(false)} 
+        title="AI Analysis Sources"
+        size="lg"
+      >
+        <div className="space-y-4">
+          <p className="text-[#a0a0b0] text-sm">The AI narrative was generated from the following data sources:</p>
+          
+          <div className="grid grid-cols-2 gap-4">
+            {aiSources.map((source, idx) => (
+              <div key={idx} className="bg-[#1a1a24] rounded-lg p-4">
+                <div className="flex justify-between items-center mb-2">
+                  <h4 className="text-white font-semibold">{source.type}</h4>
+                  <span className="text-xs text-blue-400 bg-blue-400/10 px-2 py-0.5 rounded">{source.count} items</span>
+                </div>
+                <ul className="space-y-1">
+                  {source.items.map((item, i) => (
+                    <li key={i} className="text-sm text-[#a0a0b0] flex items-center gap-2">
+                      <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+
+          <div className="bg-[#1a1a24] rounded-lg p-4 flex items-center justify-between">
+            <div>
+              <p className="text-white font-semibold">Total Data Points Analyzed</p>
+              <p className="text-[#a0a0b0] text-sm">Across all source categories</p>
+            </div>
+            <p className="text-3xl font-bold text-cyan-400">847</p>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Refinancing Modal */}
+      <Modal 
+        isOpen={refiModal} 
+        onClose={() => setRefiModal(false)} 
+        title="Refinancing Analysis"
+        size="lg"
+      >
+        <div className="space-y-6">
+          <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-amber-400 mt-0.5" />
+              <div>
+                <h4 className="text-amber-400 font-semibold">Refinancing Recommended</h4>
+                <p className="text-[#a0a0b0] text-sm mt-1">Current loan matures in 24 months with a rate delta of +1.85%. Consider refinancing options to lock in favorable terms.</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="bg-[#1a1a24] rounded-lg p-4">
+              <p className="text-[#a0a0b0] text-xs mb-1">Current Loan Balance</p>
+              <p className="text-2xl font-bold text-white">${(portfolioData.loanBalance / 1000000).toFixed(1)}M</p>
+            </div>
+            <div className="bg-[#1a1a24] rounded-lg p-4">
+              <p className="text-[#a0a0b0] text-xs mb-1">Estimated Refi Cost</p>
+              <p className="text-2xl font-bold text-amber-400">$162K</p>
+            </div>
+          </div>
+
+          <div>
+            <h4 className="text-white font-semibold mb-3">Refinancing Options</h4>
+            <div className="space-y-3">
+              {[
+                { lender: 'JPMorgan Chase', rate: '6.25%', term: '10 yr', amount: '$34M', type: 'Fixed' },
+                { lender: 'Wells Fargo', rate: '6.10%', term: '7 yr', amount: '$32M', type: 'Fixed' },
+                { lender: 'CMBS Pool', rate: '5.95%', term: '10 yr', amount: '$35M', type: 'Fixed' },
+              ].map((option, idx) => (
+                <div key={idx} className="bg-[#1a1a24] rounded-lg p-4 flex items-center justify-between hover:bg-[#1f1f2a] cursor-pointer transition-colors">
+                  <div>
+                    <p className="text-white font-semibold">{option.lender}</p>
+                    <p className="text-[#a0a0b0] text-sm">{option.term} {option.type}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-emerald-400 font-semibold">{option.rate}</p>
+                    <p className="text-[#a0a0b0] text-sm">{option.amount}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <button className="w-full py-3 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors font-semibold">
+            Request Detailed Quotes
+          </button>
+        </div>
+      </Modal>
+
+      {/* All Properties Modal */}
+      <Modal 
+        isOpen={allPropertiesModal} 
+        onClose={() => setAllPropertiesModal(false)} 
+        title="All Properties"
+        size="xl"
+      >
+        <div className="space-y-4">
+          <div className="flex gap-3 mb-4">
+            <div className="flex-1 relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#a0a0b0]" />
+              <input
+                type="text"
+                placeholder="Search properties..."
+                className="w-full pl-10 pr-4 py-2 bg-[#1a1a24] text-white placeholder-[#a0a0b0] text-sm rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-400"
+              />
+            </div>
+            <button className="px-4 py-2 bg-[#1a1a24] hover:bg-[#2a2a3a] text-white rounded-lg transition-colors flex items-center gap-2">
+              <Filter className="w-4 h-4" /> Filter
+            </button>
+            <button className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors flex items-center gap-2">
+              <Plus className="w-4 h-4" /> Add Property
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {properties.map(prop => (
+              <div 
+                key={prop.id} 
+                className="bg-[#1a1a24] rounded-lg p-4 hover:bg-[#1f1f2a] cursor-pointer transition-colors"
+                onClick={() => { setAllPropertiesModal(false); setPropertyModal(prop); }}
+              >
+                <div className="flex justify-between items-start mb-3">
+                  <div>
+                    <h4 className="text-white font-semibold">{prop.name}</h4>
+                    <p className="text-[#a0a0b0] text-sm">{prop.address}</p>
+                  </div>
+                  <span className={`px-2 py-0.5 rounded text-xs ${
+                    prop.type === 'Office' ? 'bg-blue-400/10 text-blue-400' :
+                    prop.type === 'Industrial' ? 'bg-emerald-400/10 text-emerald-400' :
+                    prop.type === 'Retail' ? 'bg-purple-400/10 text-purple-400' :
+                    'bg-amber-400/10 text-amber-400'
+                  }`}>
+                    {prop.type}
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-sm">
+                  <div>
+                    <p className="text-[#a0a0b0] text-xs">Value</p>
+                    <p className="text-white font-medium">${(prop.value / 1000000).toFixed(1)}M</p>
+                  </div>
+                  <div>
+                    <p className="text-[#a0a0b0] text-xs">NOI</p>
+                    <p className="text-emerald-400 font-medium">${(prop.noi / 1000).toFixed(0)}K</p>
+                  </div>
+                  <div>
+                    <p className="text-[#a0a0b0] text-xs">Occupancy</p>
+                    <p className={`font-medium ${prop.occupancy >= 95 ? 'text-emerald-400' : prop.occupancy >= 85 ? 'text-amber-400' : 'text-red-400'}`}>{prop.occupancy}%</p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </Modal>
+
+      {/* Toast */}
+      {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
+
+      {/* CSS for animations */}
+      <style>{`
+        @keyframes slide-up {
+          from { transform: translateY(100%); opacity: 0; }
+          to { transform: translateY(0); opacity: 1; }
+        }
+        .animate-slide-up {
+          animation: slide-up 0.3s ease-out;
+        }
+      `}</style>
     </div>
   );
 }
