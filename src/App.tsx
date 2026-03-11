@@ -34,7 +34,19 @@ import {
   Edit3,
   ExternalLink,
   Copy,
-  Check
+  Check,
+  User,
+  Lock,
+  CreditCard,
+  Link,
+  Save,
+  ToggleLeft,
+  ToggleRight,
+  ChevronRight,
+  Percent,
+  Target,
+  MapPin,
+  Layers
 } from 'lucide-react';
 
 // ============================================
@@ -93,6 +105,39 @@ const aiSources = [
   { type: 'Operational', count: 312, items: ['Work orders', 'Maintenance logs', 'Vendor invoices', 'Inspection reports'] },
   { type: 'Market', count: 156, items: ['CoStar reports', 'CBRE outlook', 'Local vacancy data', 'Comp sales'] },
   { type: 'Lease', count: 134, items: ['Active leases', 'LOIs', 'Renewal notices', 'Tenant communications'] },
+];
+
+// Analytics mock data
+const monthlyNOI = [
+  { month: 'Oct', value: 310000 },
+  { month: 'Nov', value: 315000 },
+  { month: 'Dec', value: 308000 },
+  { month: 'Jan', value: 320000 },
+  { month: 'Feb', value: 325000 },
+  { month: 'Mar', value: 332000 },
+];
+
+const propertyTypeBreakdown = [
+  { type: 'Office', value: 18900000, noi: 1454000, color: '#4d9fff' },
+  { type: 'Industrial', value: 15450000, noi: 1188000, color: '#00d084' },
+  { type: 'Retail', value: 6300000, noi: 485000, color: '#a855f7' },
+  { type: 'Mixed', value: 9350000, noi: 723000, color: '#ffb800' },
+];
+
+const occupancyTrend = [
+  { month: 'Oct', value: 92.1 },
+  { month: 'Nov', value: 92.8 },
+  { month: 'Dec', value: 93.2 },
+  { month: 'Jan', value: 93.8 },
+  { month: 'Feb', value: 94.0 },
+  { month: 'Mar', value: 94.2 },
+];
+
+const marketComps = [
+  { market: 'San Francisco Office', ourRate: 2.95, marketRate: 3.10, delta: -0.15 },
+  { market: 'Austin Retail', ourRate: 2.90, marketRate: 2.75, delta: 0.15 },
+  { market: 'Phoenix Industrial', ourRate: 0.72, marketRate: 0.68, delta: 0.04 },
+  { market: 'Seattle Office', ourRate: 3.00, marketRate: 3.20, delta: -0.20 },
 ];
 
 // ============================================
@@ -154,10 +199,939 @@ const Toast = ({ message, type, onClose }: { message: string; type: 'success' | 
 };
 
 // ============================================
-// COMPONENTS
+// SIMPLE BAR CHART COMPONENT
 // ============================================
 
-// Metric Card Component
+const SimpleBarChart = ({ data, height = 200, color = '#4d9fff', label = 'Value' }: {
+  data: { month: string; value: number }[];
+  height?: number;
+  color?: string;
+  label?: string;
+}) => {
+  const maxValue = Math.max(...data.map(d => d.value));
+  
+  return (
+    <div style={{ height }} className="flex items-end gap-2">
+      {data.map((item, idx) => (
+        <div key={idx} className="flex-1 flex flex-col items-center gap-2">
+          <div className="relative w-full flex justify-center group">
+            <div 
+              className="w-full max-w-[40px] rounded-t transition-all hover:opacity-80"
+              style={{ 
+                height: `${(item.value / maxValue) * (height - 40)}px`,
+                backgroundColor: color
+              }}
+            />
+            <div className="absolute -top-8 left-1/2 -translate-x-1/2 bg-[#1a1a24] px-2 py-1 rounded text-xs text-white opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
+              {label === 'NOI' ? `$${(item.value / 1000).toFixed(0)}K` : `${item.value.toFixed(1)}%`}
+            </div>
+          </div>
+          <span className="text-xs text-[#a0a0b0]">{item.month}</span>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+// ============================================
+// DONUT CHART COMPONENT
+// ============================================
+
+const DonutChart = ({ data, size = 200 }: {
+  data: { type: string; value: number; color: string }[];
+  size?: number;
+}) => {
+  const total = data.reduce((sum, d) => sum + d.value, 0);
+  let currentAngle = 0;
+  
+  const paths = data.map((item) => {
+    const percentage = item.value / total;
+    const angle = percentage * 360;
+    const startAngle = currentAngle;
+    const endAngle = currentAngle + angle;
+    currentAngle = endAngle;
+    
+    const startRad = (startAngle - 90) * Math.PI / 180;
+    const endRad = (endAngle - 90) * Math.PI / 180;
+    
+    const radius = size / 2 - 10;
+    const innerRadius = radius * 0.6;
+    const cx = size / 2;
+    const cy = size / 2;
+    
+    const x1 = cx + radius * Math.cos(startRad);
+    const y1 = cy + radius * Math.sin(startRad);
+    const x2 = cx + radius * Math.cos(endRad);
+    const y2 = cy + radius * Math.sin(endRad);
+    const x3 = cx + innerRadius * Math.cos(endRad);
+    const y3 = cy + innerRadius * Math.sin(endRad);
+    const x4 = cx + innerRadius * Math.cos(startRad);
+    const y4 = cy + innerRadius * Math.sin(startRad);
+    
+    const largeArc = angle > 180 ? 1 : 0;
+    
+    return {
+      path: `M ${x1} ${y1} A ${radius} ${radius} 0 ${largeArc} 1 ${x2} ${y2} L ${x3} ${y3} A ${innerRadius} ${innerRadius} 0 ${largeArc} 0 ${x4} ${y4} Z`,
+      color: item.color,
+      type: item.type,
+      percentage
+    };
+  });
+  
+  return (
+    <svg width={size} height={size} className="mx-auto">
+      {paths.map((p, idx) => (
+        <path
+          key={idx}
+          d={p.path}
+          fill={p.color}
+          className="hover:opacity-80 transition-opacity cursor-pointer"
+        />
+      ))}
+      <text x={size/2} y={size/2 - 5} textAnchor="middle" className="fill-white text-lg font-bold">
+        ${(total / 1000000).toFixed(0)}M
+      </text>
+      <text x={size/2} y={size/2 + 15} textAnchor="middle" className="fill-[#a0a0b0] text-xs">
+        Total Value
+      </text>
+    </svg>
+  );
+};
+
+// ============================================
+// ANALYTICS PAGE COMPONENT
+// ============================================
+
+const AnalyticsPage = ({ darkMode }: { darkMode: boolean }) => {
+  const [selectedPeriod, setSelectedPeriod] = useState<'1M' | '3M' | '6M' | '1Y' | 'ALL'>('6M');
+
+  return (
+    <div className="space-y-6">
+      {/* Period Selector */}
+      <div className="flex justify-between items-center">
+        <h2 className="text-2xl font-bold">Analytics Dashboard</h2>
+        <div className="flex gap-2">
+          {(['1M', '3M', '6M', '1Y', 'ALL'] as const).map((period) => (
+            <button
+              key={period}
+              onClick={() => setSelectedPeriod(period)}
+              className={`px-3 py-1.5 text-sm rounded-lg transition-colors ${
+                selectedPeriod === period
+                  ? 'bg-blue-500 text-white'
+                  : darkMode ? 'bg-[#1a1a24] text-[#a0a0b0] hover:text-white' : 'bg-gray-100 text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              {period}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Top KPIs */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className={`${darkMode ? 'bg-[#12121a] border-[#2a2a3a]' : 'bg-white border-gray-200'} border rounded-lg p-5`}>
+          <div className="flex items-center gap-3 mb-3">
+            <div className="p-2 bg-emerald-500/10 rounded-lg">
+              <TrendingUp className="w-5 h-5 text-emerald-400" />
+            </div>
+            <span className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>IRR (Since Inception)</span>
+          </div>
+          <p className="text-3xl font-bold text-emerald-400">14.2%</p>
+          <p className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'} mt-1`}>vs 12.5% benchmark</p>
+        </div>
+
+        <div className={`${darkMode ? 'bg-[#12121a] border-[#2a2a3a]' : 'bg-white border-gray-200'} border rounded-lg p-5`}>
+          <div className="flex items-center gap-3 mb-3">
+            <div className="p-2 bg-blue-500/10 rounded-lg">
+              <Target className="w-5 h-5 text-blue-400" />
+            </div>
+            <span className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>Cash-on-Cash Return</span>
+          </div>
+          <p className="text-3xl font-bold text-blue-400">8.4%</p>
+          <p className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'} mt-1`}>+0.6% vs last year</p>
+        </div>
+
+        <div className={`${darkMode ? 'bg-[#12121a] border-[#2a2a3a]' : 'bg-white border-gray-200'} border rounded-lg p-5`}>
+          <div className="flex items-center gap-3 mb-3">
+            <div className="p-2 bg-purple-500/10 rounded-lg">
+              <Percent className="w-5 h-5 text-purple-400" />
+            </div>
+            <span className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>Equity Multiple</span>
+          </div>
+          <p className="text-3xl font-bold text-purple-400">1.42x</p>
+          <p className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'} mt-1`}>Target: 2.0x over 7 yrs</p>
+        </div>
+
+        <div className={`${darkMode ? 'bg-[#12121a] border-[#2a2a3a]' : 'bg-white border-gray-200'} border rounded-lg p-5`}>
+          <div className="flex items-center gap-3 mb-3">
+            <div className="p-2 bg-amber-500/10 rounded-lg">
+              <DollarSign className="w-5 h-5 text-amber-400" />
+            </div>
+            <span className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>Unrealized Gains</span>
+          </div>
+          <p className="text-3xl font-bold text-amber-400">$4.2M</p>
+          <p className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'} mt-1`}>+8.4% appreciation</p>
+        </div>
+      </div>
+
+      {/* Charts Row 1 */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* NOI Trend */}
+        <div className={`${darkMode ? 'bg-[#12121a] border-[#2a2a3a]' : 'bg-white border-gray-200'} border rounded-lg p-5`}>
+          <div className="flex justify-between items-center mb-6">
+            <h3 className="font-semibold">Monthly NOI Trend</h3>
+            <span className="text-sm text-emerald-400 flex items-center gap-1">
+              <ArrowUpRight className="w-4 h-4" /> +7.1% YTD
+            </span>
+          </div>
+          <SimpleBarChart data={monthlyNOI} color="#00d084" label="NOI" />
+        </div>
+
+        {/* Occupancy Trend */}
+        <div className={`${darkMode ? 'bg-[#12121a] border-[#2a2a3a]' : 'bg-white border-gray-200'} border rounded-lg p-5`}>
+          <div className="flex justify-between items-center mb-6">
+            <h3 className="font-semibold">Occupancy Trend</h3>
+            <span className="text-sm text-emerald-400 flex items-center gap-1">
+              <ArrowUpRight className="w-4 h-4" /> +2.1% YTD
+            </span>
+          </div>
+          <SimpleBarChart data={occupancyTrend} color="#4d9fff" label="Occupancy" />
+        </div>
+      </div>
+
+      {/* Charts Row 2 */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Portfolio Composition */}
+        <div className={`${darkMode ? 'bg-[#12121a] border-[#2a2a3a]' : 'bg-white border-gray-200'} border rounded-lg p-5`}>
+          <h3 className="font-semibold mb-4">Portfolio Composition</h3>
+          <DonutChart data={propertyTypeBreakdown} size={180} />
+          <div className="mt-4 space-y-2">
+            {propertyTypeBreakdown.map((item, idx) => (
+              <div key={idx} className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }} />
+                  <span className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-600'}`}>{item.type}</span>
+                </div>
+                <span className="text-sm font-medium">{((item.value / portfolioData.totalValue) * 100).toFixed(0)}%</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Property Performance */}
+        <div className={`${darkMode ? 'bg-[#12121a] border-[#2a2a3a]' : 'bg-white border-gray-200'} border rounded-lg p-5 lg:col-span-2`}>
+          <h3 className="font-semibold mb-4">Property Performance Comparison</h3>
+          <div className="space-y-4">
+            {properties.map((prop) => {
+              const capRate = (prop.noi / prop.value) * 100;
+              return (
+                <div key={prop.id} className="flex items-center gap-4">
+                  <div className="w-32 truncate">
+                    <p className="text-sm font-medium truncate">{prop.name}</p>
+                    <p className={`text-xs ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>{prop.type}</p>
+                  </div>
+                  <div className="flex-1">
+                    <div className={`h-6 ${darkMode ? 'bg-[#1a1a24]' : 'bg-gray-100'} rounded-full overflow-hidden flex`}>
+                      <div 
+                        className="h-full bg-emerald-500 flex items-center justify-end pr-2"
+                        style={{ width: `${prop.occupancy}%` }}
+                      >
+                        <span className="text-xs text-white font-medium">{prop.occupancy}%</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="w-20 text-right">
+                    <p className="text-sm font-medium">{capRate.toFixed(1)}%</p>
+                    <p className={`text-xs ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>Cap Rate</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Market Comparison */}
+      <div className={`${darkMode ? 'bg-[#12121a] border-[#2a2a3a]' : 'bg-white border-gray-200'} border rounded-lg p-5`}>
+        <div className="flex justify-between items-center mb-4">
+          <h3 className="font-semibold flex items-center gap-2">
+            <MapPin className="w-5 h-5 text-blue-400" />
+            Market Rate Comparison ($/SF/Month)
+          </h3>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          {marketComps.map((comp, idx) => (
+            <div key={idx} className={`${darkMode ? 'bg-[#1a1a24]' : 'bg-gray-50'} rounded-lg p-4`}>
+              <p className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'} mb-2`}>{comp.market}</p>
+              <div className="flex justify-between items-end">
+                <div>
+                  <p className="text-xl font-bold">${comp.ourRate.toFixed(2)}</p>
+                  <p className={`text-xs ${darkMode ? 'text-[#606070]' : 'text-gray-400'}`}>Our Rate</p>
+                </div>
+                <div className="text-right">
+                  <p className={`text-sm ${comp.delta < 0 ? 'text-emerald-400' : comp.delta > 0 ? 'text-amber-400' : 'text-[#a0a0b0]'}`}>
+                    {comp.delta > 0 ? '+' : ''}{comp.delta.toFixed(2)}
+                  </p>
+                  <p className={`text-xs ${darkMode ? 'text-[#606070]' : 'text-gray-400'}`}>vs ${comp.marketRate.toFixed(2)}</p>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Lease Rollover Schedule */}
+      <div className={`${darkMode ? 'bg-[#12121a] border-[#2a2a3a]' : 'bg-white border-gray-200'} border rounded-lg p-5`}>
+        <h3 className="font-semibold mb-4 flex items-center gap-2">
+          <Layers className="w-5 h-5 text-purple-400" />
+          Lease Rollover Schedule
+        </h3>
+        <div className="grid grid-cols-6 gap-2">
+          {[2025, 2026, 2027, 2028, 2029, '2030+'].map((year, idx) => {
+            const yearLeases = leases.filter(l => {
+              const expiryYear = new Date(l.expiry).getFullYear();
+              if (year === '2030+') return expiryYear >= 2030;
+              return expiryYear === year;
+            });
+            const sqFt = yearLeases.reduce((sum, l) => sum + l.sqFt, 0);
+            const pct = (sqFt / portfolioData.totalSqFt) * 100;
+            
+            return (
+              <div key={idx} className="text-center">
+                <div className={`${darkMode ? 'bg-[#1a1a24]' : 'bg-gray-100'} rounded-lg p-3 mb-2`}>
+                  <div 
+                    className="mx-auto rounded transition-all"
+                    style={{ 
+                      width: '100%',
+                      height: `${Math.max(20, pct * 2)}px`,
+                      backgroundColor: idx < 2 ? '#ffb800' : '#4d9fff'
+                    }}
+                  />
+                </div>
+                <p className="text-sm font-medium">{year}</p>
+                <p className={`text-xs ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>{sqFt.toLocaleString()} SF</p>
+                <p className={`text-xs ${idx < 2 ? 'text-amber-400' : 'text-blue-400'}`}>{pct.toFixed(0)}%</p>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ============================================
+// SETTINGS PAGE COMPONENT
+// ============================================
+
+const SettingsPage = ({ darkMode, setDarkMode, showToast }: { 
+  darkMode: boolean; 
+  setDarkMode: (v: boolean) => void;
+  showToast: (message: string, type: 'success' | 'error' | 'info') => void;
+}) => {
+  const [activeSection, setActiveSection] = useState('profile');
+  const [settings, setSettings] = useState({
+    // Profile
+    name: 'Andrew Morrison',
+    email: 'andrew@vantage.com',
+    phone: '+1 (415) 555-0123',
+    company: 'Vantage Capital Partners',
+    role: 'Managing Partner',
+    
+    // Notifications
+    emailNotifs: true,
+    pushNotifs: true,
+    leaseAlerts: true,
+    marketUpdates: false,
+    weeklyDigest: true,
+    
+    // Integrations
+    quickbooksConnected: true,
+    appfolioConnected: false,
+    yardiConnected: true,
+    slackConnected: true,
+    
+    // Security
+    twoFactor: true,
+    sessionTimeout: '30',
+    
+    // Preferences
+    currency: 'USD',
+    dateFormat: 'MM/DD/YYYY',
+    timezone: 'America/Los_Angeles',
+  });
+
+  const sections = [
+    { id: 'profile', label: 'Profile', icon: User },
+    { id: 'notifications', label: 'Notifications', icon: Bell },
+    { id: 'integrations', label: 'Integrations', icon: Link },
+    { id: 'security', label: 'Security', icon: Lock },
+    { id: 'preferences', label: 'Preferences', icon: Settings },
+    { id: 'billing', label: 'Billing', icon: CreditCard },
+  ];
+
+  const handleSave = () => {
+    showToast('Settings saved successfully', 'success');
+  };
+
+  const Toggle = ({ enabled, onChange }: { enabled: boolean; onChange: () => void }) => (
+    <button onClick={onChange} className="focus:outline-none">
+      {enabled ? (
+        <ToggleRight className="w-10 h-6 text-blue-500" />
+      ) : (
+        <ToggleLeft className="w-10 h-6 text-[#a0a0b0]" />
+      )}
+    </button>
+  );
+
+  return (
+    <div className="flex gap-6">
+      {/* Sidebar */}
+      <div className={`w-64 ${darkMode ? 'bg-[#12121a] border-[#2a2a3a]' : 'bg-white border-gray-200'} border rounded-lg p-4 h-fit sticky top-24`}>
+        <h3 className="font-semibold mb-4">Settings</h3>
+        <nav className="space-y-1">
+          {sections.map((section) => (
+            <button
+              key={section.id}
+              onClick={() => setActiveSection(section.id)}
+              className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-colors text-left ${
+                activeSection === section.id
+                  ? 'bg-blue-500/10 text-blue-400'
+                  : darkMode ? 'text-[#a0a0b0] hover:text-white hover:bg-[#1a1a24]' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+              }`}
+            >
+              <section.icon className="w-5 h-5" />
+              <span className="text-sm">{section.label}</span>
+            </button>
+          ))}
+        </nav>
+      </div>
+
+      {/* Content */}
+      <div className="flex-1 space-y-6">
+        {/* Profile Section */}
+        {activeSection === 'profile' && (
+          <div className={`${darkMode ? 'bg-[#12121a] border-[#2a2a3a]' : 'bg-white border-gray-200'} border rounded-lg p-6`}>
+            <h3 className="text-lg font-semibold mb-6 flex items-center gap-2">
+              <User className="w-5 h-5 text-blue-400" />
+              Profile Information
+            </h3>
+            
+            <div className="flex items-center gap-6 mb-6">
+              <div className="w-20 h-20 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center text-2xl font-bold text-white">
+                AM
+              </div>
+              <div>
+                <button className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white text-sm rounded-lg transition-colors">
+                  Upload Photo
+                </button>
+                <p className={`text-xs ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'} mt-2`}>JPG, PNG or GIF. Max 2MB.</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'} block mb-1`}>Full Name</label>
+                <input
+                  type="text"
+                  value={settings.name}
+                  onChange={(e) => setSettings({ ...settings, name: e.target.value })}
+                  className={`w-full px-4 py-2 ${darkMode ? 'bg-[#1a1a24] border-[#2a2a3a] text-white' : 'bg-gray-50 border-gray-200 text-gray-900'} border rounded-lg focus:outline-none focus:border-blue-400`}
+                />
+              </div>
+              <div>
+                <label className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'} block mb-1`}>Email</label>
+                <input
+                  type="email"
+                  value={settings.email}
+                  onChange={(e) => setSettings({ ...settings, email: e.target.value })}
+                  className={`w-full px-4 py-2 ${darkMode ? 'bg-[#1a1a24] border-[#2a2a3a] text-white' : 'bg-gray-50 border-gray-200 text-gray-900'} border rounded-lg focus:outline-none focus:border-blue-400`}
+                />
+              </div>
+              <div>
+                <label className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'} block mb-1`}>Phone</label>
+                <input
+                  type="tel"
+                  value={settings.phone}
+                  onChange={(e) => setSettings({ ...settings, phone: e.target.value })}
+                  className={`w-full px-4 py-2 ${darkMode ? 'bg-[#1a1a24] border-[#2a2a3a] text-white' : 'bg-gray-50 border-gray-200 text-gray-900'} border rounded-lg focus:outline-none focus:border-blue-400`}
+                />
+              </div>
+              <div>
+                <label className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'} block mb-1`}>Company</label>
+                <input
+                  type="text"
+                  value={settings.company}
+                  onChange={(e) => setSettings({ ...settings, company: e.target.value })}
+                  className={`w-full px-4 py-2 ${darkMode ? 'bg-[#1a1a24] border-[#2a2a3a] text-white' : 'bg-gray-50 border-gray-200 text-gray-900'} border rounded-lg focus:outline-none focus:border-blue-400`}
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'} block mb-1`}>Role</label>
+                <select
+                  value={settings.role}
+                  onChange={(e) => setSettings({ ...settings, role: e.target.value })}
+                  className={`w-full px-4 py-2 ${darkMode ? 'bg-[#1a1a24] border-[#2a2a3a] text-white' : 'bg-gray-50 border-gray-200 text-gray-900'} border rounded-lg focus:outline-none focus:border-blue-400`}
+                >
+                  <option>Managing Partner</option>
+                  <option>Asset Manager</option>
+                  <option>Analyst</option>
+                  <option>Administrator</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="mt-6 flex justify-end">
+              <button onClick={handleSave} className="px-6 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors flex items-center gap-2">
+                <Save className="w-4 h-4" />
+                Save Changes
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Notifications Section */}
+        {activeSection === 'notifications' && (
+          <div className={`${darkMode ? 'bg-[#12121a] border-[#2a2a3a]' : 'bg-white border-gray-200'} border rounded-lg p-6`}>
+            <h3 className="text-lg font-semibold mb-6 flex items-center gap-2">
+              <Bell className="w-5 h-5 text-blue-400" />
+              Notification Preferences
+            </h3>
+            
+            <div className="space-y-4">
+              {[
+                { key: 'emailNotifs', label: 'Email Notifications', desc: 'Receive notifications via email' },
+                { key: 'pushNotifs', label: 'Push Notifications', desc: 'Receive push notifications on your devices' },
+                { key: 'leaseAlerts', label: 'Lease Expiration Alerts', desc: 'Get notified 90, 60, and 30 days before lease expiry' },
+                { key: 'marketUpdates', label: 'Market Updates', desc: 'Weekly market intelligence and trends' },
+                { key: 'weeklyDigest', label: 'Weekly Digest', desc: 'Summary of portfolio performance every Monday' },
+              ].map((item) => (
+                <div key={item.key} className={`flex items-center justify-between p-4 ${darkMode ? 'bg-[#1a1a24]' : 'bg-gray-50'} rounded-lg`}>
+                  <div>
+                    <p className="font-medium">{item.label}</p>
+                    <p className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>{item.desc}</p>
+                  </div>
+                  <Toggle 
+                    enabled={settings[item.key as keyof typeof settings] as boolean} 
+                    onChange={() => setSettings({ ...settings, [item.key]: !settings[item.key as keyof typeof settings] })}
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-6 flex justify-end">
+              <button onClick={handleSave} className="px-6 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors flex items-center gap-2">
+                <Save className="w-4 h-4" />
+                Save Changes
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Integrations Section */}
+        {activeSection === 'integrations' && (
+          <div className={`${darkMode ? 'bg-[#12121a] border-[#2a2a3a]' : 'bg-white border-gray-200'} border rounded-lg p-6`}>
+            <h3 className="text-lg font-semibold mb-6 flex items-center gap-2">
+              <Link className="w-5 h-5 text-blue-400" />
+              Connected Integrations
+            </h3>
+            
+            <div className="space-y-4">
+              {[
+                { key: 'quickbooksConnected', name: 'QuickBooks', desc: 'Sync financial data', icon: '📊' },
+                { key: 'appfolioConnected', name: 'AppFolio', desc: 'Property management sync', icon: '🏢' },
+                { key: 'yardiConnected', name: 'Yardi Voyager', desc: 'Enterprise property data', icon: '📈' },
+                { key: 'slackConnected', name: 'Slack', desc: 'Team notifications', icon: '💬' },
+              ].map((item) => (
+                <div key={item.key} className={`flex items-center justify-between p-4 ${darkMode ? 'bg-[#1a1a24]' : 'bg-gray-50'} rounded-lg`}>
+                  <div className="flex items-center gap-4">
+                    <span className="text-2xl">{item.icon}</span>
+                    <div>
+                      <p className="font-medium">{item.name}</p>
+                      <p className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>{item.desc}</p>
+                    </div>
+                  </div>
+                  {settings[item.key as keyof typeof settings] ? (
+                    <div className="flex items-center gap-3">
+                      <span className="text-sm text-emerald-400 flex items-center gap-1">
+                        <CheckCircle2 className="w-4 h-4" /> Connected
+                      </span>
+                      <button className="text-sm text-red-400 hover:text-red-300">Disconnect</button>
+                    </div>
+                  ) : (
+                    <button className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white text-sm rounded-lg transition-colors">
+                      Connect
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <div className={`mt-6 p-4 ${darkMode ? 'bg-[#1a1a24]' : 'bg-gray-50'} rounded-lg`}>
+              <h4 className="font-medium mb-2">API Access</h4>
+              <p className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'} mb-3`}>Use our API to build custom integrations</p>
+              <div className="flex gap-2">
+                <code className={`flex-1 px-3 py-2 ${darkMode ? 'bg-[#0a0a0f]' : 'bg-white'} rounded text-sm font-mono`}>
+                  vntg_sk_live_xxxxxxxxxxxxxxxxxxxx
+                </code>
+                <button className={`px-3 py-2 ${darkMode ? 'bg-[#0a0a0f] hover:bg-[#2a2a3a]' : 'bg-white hover:bg-gray-100'} rounded transition-colors`}>
+                  <Copy className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Security Section */}
+        {activeSection === 'security' && (
+          <div className={`${darkMode ? 'bg-[#12121a] border-[#2a2a3a]' : 'bg-white border-gray-200'} border rounded-lg p-6`}>
+            <h3 className="text-lg font-semibold mb-6 flex items-center gap-2">
+              <Lock className="w-5 h-5 text-blue-400" />
+              Security Settings
+            </h3>
+            
+            <div className="space-y-6">
+              <div className={`flex items-center justify-between p-4 ${darkMode ? 'bg-[#1a1a24]' : 'bg-gray-50'} rounded-lg`}>
+                <div>
+                  <p className="font-medium">Two-Factor Authentication</p>
+                  <p className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>Add an extra layer of security</p>
+                </div>
+                <Toggle 
+                  enabled={settings.twoFactor} 
+                  onChange={() => setSettings({ ...settings, twoFactor: !settings.twoFactor })}
+                />
+              </div>
+
+              <div>
+                <label className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'} block mb-1`}>Session Timeout (minutes)</label>
+                <select
+                  value={settings.sessionTimeout}
+                  onChange={(e) => setSettings({ ...settings, sessionTimeout: e.target.value })}
+                  className={`w-full px-4 py-2 ${darkMode ? 'bg-[#1a1a24] border-[#2a2a3a] text-white' : 'bg-gray-50 border-gray-200 text-gray-900'} border rounded-lg focus:outline-none focus:border-blue-400`}
+                >
+                  <option value="15">15 minutes</option>
+                  <option value="30">30 minutes</option>
+                  <option value="60">1 hour</option>
+                  <option value="120">2 hours</option>
+                </select>
+              </div>
+
+              <div>
+                <h4 className="font-medium mb-3">Change Password</h4>
+                <div className="space-y-3">
+                  <input
+                    type="password"
+                    placeholder="Current password"
+                    className={`w-full px-4 py-2 ${darkMode ? 'bg-[#1a1a24] border-[#2a2a3a] text-white placeholder-[#606070]' : 'bg-gray-50 border-gray-200 text-gray-900 placeholder-gray-400'} border rounded-lg focus:outline-none focus:border-blue-400`}
+                  />
+                  <input
+                    type="password"
+                    placeholder="New password"
+                    className={`w-full px-4 py-2 ${darkMode ? 'bg-[#1a1a24] border-[#2a2a3a] text-white placeholder-[#606070]' : 'bg-gray-50 border-gray-200 text-gray-900 placeholder-gray-400'} border rounded-lg focus:outline-none focus:border-blue-400`}
+                  />
+                  <input
+                    type="password"
+                    placeholder="Confirm new password"
+                    className={`w-full px-4 py-2 ${darkMode ? 'bg-[#1a1a24] border-[#2a2a3a] text-white placeholder-[#606070]' : 'bg-gray-50 border-gray-200 text-gray-900 placeholder-gray-400'} border rounded-lg focus:outline-none focus:border-blue-400`}
+                  />
+                </div>
+              </div>
+
+              <div className={`p-4 ${darkMode ? 'bg-red-500/10 border-red-500/30' : 'bg-red-50 border-red-200'} border rounded-lg`}>
+                <h4 className="font-medium text-red-400 mb-2">Danger Zone</h4>
+                <p className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'} mb-3`}>Permanently delete your account and all data</p>
+                <button className="px-4 py-2 bg-red-500 hover:bg-red-600 text-white text-sm rounded-lg transition-colors">
+                  Delete Account
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-6 flex justify-end">
+              <button onClick={handleSave} className="px-6 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors flex items-center gap-2">
+                <Save className="w-4 h-4" />
+                Save Changes
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Preferences Section */}
+        {activeSection === 'preferences' && (
+          <div className={`${darkMode ? 'bg-[#12121a] border-[#2a2a3a]' : 'bg-white border-gray-200'} border rounded-lg p-6`}>
+            <h3 className="text-lg font-semibold mb-6 flex items-center gap-2">
+              <Settings className="w-5 h-5 text-blue-400" />
+              Display Preferences
+            </h3>
+            
+            <div className="space-y-4">
+              <div className={`flex items-center justify-between p-4 ${darkMode ? 'bg-[#1a1a24]' : 'bg-gray-50'} rounded-lg`}>
+                <div className="flex items-center gap-3">
+                  {darkMode ? <Moon className="w-5 h-5 text-blue-400" /> : <Sun className="w-5 h-5 text-amber-400" />}
+                  <div>
+                    <p className="font-medium">Dark Mode</p>
+                    <p className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>Use dark theme across the platform</p>
+                  </div>
+                </div>
+                <Toggle enabled={darkMode} onChange={() => setDarkMode(!darkMode)} />
+              </div>
+
+              <div>
+                <label className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'} block mb-1`}>Currency</label>
+                <select
+                  value={settings.currency}
+                  onChange={(e) => setSettings({ ...settings, currency: e.target.value })}
+                  className={`w-full px-4 py-2 ${darkMode ? 'bg-[#1a1a24] border-[#2a2a3a] text-white' : 'bg-gray-50 border-gray-200 text-gray-900'} border rounded-lg focus:outline-none focus:border-blue-400`}
+                >
+                  <option value="USD">USD ($)</option>
+                  <option value="EUR">EUR (€)</option>
+                  <option value="GBP">GBP (£)</option>
+                  <option value="CAD">CAD (C$)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'} block mb-1`}>Date Format</label>
+                <select
+                  value={settings.dateFormat}
+                  onChange={(e) => setSettings({ ...settings, dateFormat: e.target.value })}
+                  className={`w-full px-4 py-2 ${darkMode ? 'bg-[#1a1a24] border-[#2a2a3a] text-white' : 'bg-gray-50 border-gray-200 text-gray-900'} border rounded-lg focus:outline-none focus:border-blue-400`}
+                >
+                  <option value="MM/DD/YYYY">MM/DD/YYYY</option>
+                  <option value="DD/MM/YYYY">DD/MM/YYYY</option>
+                  <option value="YYYY-MM-DD">YYYY-MM-DD</option>
+                </select>
+              </div>
+
+              <div>
+                <label className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'} block mb-1`}>Timezone</label>
+                <select
+                  value={settings.timezone}
+                  onChange={(e) => setSettings({ ...settings, timezone: e.target.value })}
+                  className={`w-full px-4 py-2 ${darkMode ? 'bg-[#1a1a24] border-[#2a2a3a] text-white' : 'bg-gray-50 border-gray-200 text-gray-900'} border rounded-lg focus:outline-none focus:border-blue-400`}
+                >
+                  <option value="America/Los_Angeles">Pacific Time (PT)</option>
+                  <option value="America/Denver">Mountain Time (MT)</option>
+                  <option value="America/Chicago">Central Time (CT)</option>
+                  <option value="America/New_York">Eastern Time (ET)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="mt-6 flex justify-end">
+              <button onClick={handleSave} className="px-6 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors flex items-center gap-2">
+                <Save className="w-4 h-4" />
+                Save Changes
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Billing Section */}
+        {activeSection === 'billing' && (
+          <div className={`${darkMode ? 'bg-[#12121a] border-[#2a2a3a]' : 'bg-white border-gray-200'} border rounded-lg p-6`}>
+            <h3 className="text-lg font-semibold mb-6 flex items-center gap-2">
+              <CreditCard className="w-5 h-5 text-blue-400" />
+              Billing & Subscription
+            </h3>
+            
+            <div className={`p-4 ${darkMode ? 'bg-gradient-to-r from-blue-500/10 to-purple-500/10 border-[#2a2a3a]' : 'bg-gradient-to-r from-blue-50 to-purple-50 border-gray-200'} border rounded-lg mb-6`}>
+              <div className="flex justify-between items-center">
+                <div>
+                  <p className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>Current Plan</p>
+                  <p className="text-xl font-bold">Enterprise</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-2xl font-bold">$499<span className={`text-sm font-normal ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>/month</span></p>
+                  <p className="text-sm text-emerald-400">Active</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <h4 className="font-medium">Plan Features</h4>
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  'Unlimited properties',
+                  'AI document extraction',
+                  'Investor portal',
+                  'Custom reports',
+                  'API access',
+                  'Priority support',
+                  'Market intelligence',
+                  'Team collaboration',
+                ].map((feature, idx) => (
+                  <div key={idx} className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                    <span className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-600'}`}>{feature}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className={`mt-6 p-4 ${darkMode ? 'bg-[#1a1a24]' : 'bg-gray-50'} rounded-lg`}>
+              <h4 className="font-medium mb-3">Payment Method</h4>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className={`p-2 ${darkMode ? 'bg-[#0a0a0f]' : 'bg-white'} rounded`}>
+                    <CreditCard className="w-6 h-6 text-blue-400" />
+                  </div>
+                  <div>
+                    <p className="font-medium">•••• •••• •••• 4242</p>
+                    <p className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>Expires 12/26</p>
+                  </div>
+                </div>
+                <button className="text-sm text-blue-400 hover:text-blue-300">Update</button>
+              </div>
+            </div>
+
+            <div className="mt-6">
+              <h4 className="font-medium mb-3">Billing History</h4>
+              <div className={`${darkMode ? 'bg-[#1a1a24]' : 'bg-gray-50'} rounded-lg divide-y ${darkMode ? 'divide-[#2a2a3a]' : 'divide-gray-200'}`}>
+                {[
+                  { date: 'Mar 1, 2025', amount: '$499.00', status: 'Paid' },
+                  { date: 'Feb 1, 2025', amount: '$499.00', status: 'Paid' },
+                  { date: 'Jan 1, 2025', amount: '$499.00', status: 'Paid' },
+                ].map((invoice, idx) => (
+                  <div key={idx} className="flex items-center justify-between p-3">
+                    <span className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-600'}`}>{invoice.date}</span>
+                    <span className="text-sm font-medium">{invoice.amount}</span>
+                    <span className="text-sm text-emerald-400">{invoice.status}</span>
+                    <button className="text-sm text-blue-400 hover:text-blue-300 flex items-center gap-1">
+                      <Download className="w-3 h-3" /> PDF
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// ============================================
+// REPORTS PAGE COMPONENT
+// ============================================
+
+const ReportsPage = ({ darkMode, showToast }: { darkMode: boolean; showToast: (message: string, type: 'success' | 'error' | 'info') => void }) => {
+  const reports = [
+    { id: 1, name: 'Q4 2024 Portfolio Summary', type: 'Quarterly', date: '2025-01-15', size: '2.4 MB' },
+    { id: 2, name: 'Annual Performance Report 2024', type: 'Annual', date: '2025-01-31', size: '5.1 MB' },
+    { id: 3, name: 'February 2025 Rent Roll', type: 'Monthly', date: '2025-03-01', size: '890 KB' },
+    { id: 4, name: 'Investor Distribution Report Q1', type: 'Quarterly', date: '2025-03-05', size: '1.2 MB' },
+    { id: 5, name: 'Market Analysis - Industrial', type: 'Research', date: '2025-02-20', size: '3.8 MB' },
+    { id: 6, name: 'Property Valuations Update', type: 'Quarterly', date: '2025-02-15', size: '1.5 MB' },
+  ];
+
+  const [filter, setFilter] = useState<'all' | 'Monthly' | 'Quarterly' | 'Annual' | 'Research'>('all');
+
+  const filteredReports = filter === 'all' ? reports : reports.filter(r => r.type === filter);
+
+  const handleDownload = (name: string) => {
+    showToast(`Downloading ${name}...`, 'info');
+  };
+
+  const handleGenerate = () => {
+    showToast('Generating new report...', 'info');
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <h2 className="text-2xl font-bold">Reports</h2>
+        <button 
+          onClick={handleGenerate}
+          className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors flex items-center gap-2"
+        >
+          <Plus className="w-4 h-4" />
+          Generate Report
+        </button>
+      </div>
+
+      {/* Filters */}
+      <div className="flex gap-2">
+        {(['all', 'Monthly', 'Quarterly', 'Annual', 'Research'] as const).map((type) => (
+          <button
+            key={type}
+            onClick={() => setFilter(type)}
+            className={`px-3 py-1.5 text-sm rounded-lg transition-colors capitalize ${
+              filter === type
+                ? 'bg-blue-500 text-white'
+                : darkMode ? 'bg-[#1a1a24] text-[#a0a0b0] hover:text-white' : 'bg-gray-100 text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            {type}
+          </button>
+        ))}
+      </div>
+
+      {/* Report Templates */}
+      <div className={`${darkMode ? 'bg-[#12121a] border-[#2a2a3a]' : 'bg-white border-gray-200'} border rounded-lg p-5`}>
+        <h3 className="font-semibold mb-4">Quick Generate</h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {[
+            { name: 'Monthly Rent Roll', icon: FileText, color: 'blue' },
+            { name: 'NOI Summary', icon: DollarSign, color: 'emerald' },
+            { name: 'Investor Statement', icon: Users, color: 'purple' },
+          ].map((template, idx) => (
+            <button
+              key={idx}
+              onClick={handleGenerate}
+              className={`p-4 ${darkMode ? 'bg-[#1a1a24] hover:bg-[#1f1f2a]' : 'bg-gray-50 hover:bg-gray-100'} rounded-lg transition-colors text-left flex items-center gap-3`}
+            >
+              <div className={`p-2 bg-${template.color}-500/10 rounded-lg`}>
+                <template.icon className={`w-5 h-5 text-${template.color}-400`} />
+              </div>
+              <span className="font-medium">{template.name}</span>
+              <ChevronRight className={`w-4 h-4 ml-auto ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-400'}`} />
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Reports List */}
+      <div className={`${darkMode ? 'bg-[#12121a] border-[#2a2a3a]' : 'bg-white border-gray-200'} border rounded-lg`}>
+        <div className={`p-4 border-b ${darkMode ? 'border-[#2a2a3a]' : 'border-gray-200'}`}>
+          <h3 className="font-semibold">Recent Reports</h3>
+        </div>
+        <div className={`divide-y ${darkMode ? 'divide-[#1a1a24]' : 'divide-gray-100'}`}>
+          {filteredReports.map((report) => (
+            <div key={report.id} className={`p-4 flex items-center justify-between ${darkMode ? 'hover:bg-[#1a1a24]' : 'hover:bg-gray-50'} transition-colors`}>
+              <div className="flex items-center gap-4">
+                <div className={`p-2 ${darkMode ? 'bg-[#1a1a24]' : 'bg-gray-100'} rounded-lg`}>
+                  <FileText className="w-5 h-5 text-blue-400" />
+                </div>
+                <div>
+                  <p className="font-medium">{report.name}</p>
+                  <p className={`text-sm ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>
+                    {report.type} • {new Date(report.date).toLocaleDateString()} • {report.size}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button 
+                  onClick={() => handleDownload(report.name)}
+                  className={`p-2 ${darkMode ? 'hover:bg-[#2a2a3a]' : 'hover:bg-gray-100'} rounded-lg transition-colors`}
+                >
+                  <Download className="w-4 h-4 text-blue-400" />
+                </button>
+                <button className={`p-2 ${darkMode ? 'hover:bg-[#2a2a3a]' : 'hover:bg-gray-100'} rounded-lg transition-colors`}>
+                  <ExternalLink className="w-4 h-4 text-[#a0a0b0]" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ============================================
+// OTHER COMPONENTS (MetricCard, RefiRiskGauge, etc.)
+// ============================================
+
 const MetricCard = ({ 
   title, 
   value, 
@@ -207,7 +1181,6 @@ const MetricCard = ({
   );
 };
 
-// Refi Risk Gauge Component
 const RefiRiskGauge = ({ 
   loanMaturity, 
   currentRate, 
@@ -308,7 +1281,6 @@ const RefiRiskGauge = ({
   );
 };
 
-// Document Upload Component
 const DocumentUpload = ({ onUploadComplete }: { onUploadComplete: (data: object) => void }) => {
   const [isDragging, setIsDragging] = useState(false);
   const [uploadedFiles, setUploadedFiles] = useState<{ name: string; status: string; extractedData?: object }[]>([]);
@@ -458,7 +1430,6 @@ const DocumentUpload = ({ onUploadComplete }: { onUploadComplete: (data: object)
   );
 };
 
-// Investor Portal Component
 const InvestorPortal = ({ onViewDetails }: { onViewDetails: (investor: typeof investors[0]) => void }) => {
   const [selectedInvestor, setSelectedInvestor] = useState(investors[0]);
   const [showDistributions, setShowDistributions] = useState(false);
@@ -553,7 +1524,6 @@ const InvestorPortal = ({ onViewDetails }: { onViewDetails: (investor: typeof in
   );
 };
 
-// AI Narrative Widget
 const AINarrative = ({ onViewSources }: { onViewSources: () => void }) => {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -642,7 +1612,6 @@ Industrial demand remains robust (+12% YoY rental growth). Office sublease inven
   );
 };
 
-// Properties Table
 const PropertiesTable = ({ onViewAll, onSelectProperty }: { onViewAll: () => void; onSelectProperty: (prop: typeof properties[0]) => void }) => {
   const [sortField, setSortField] = useState<'name' | 'noi' | 'occupancy' | 'value'>('value');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
@@ -748,7 +1717,6 @@ const PropertiesTable = ({ onViewAll, onSelectProperty }: { onViewAll: () => voi
   );
 };
 
-// Lease Expirations Component
 const LeaseExpirations = ({ onViewLease }: { onViewLease: (lease: typeof leases[0]) => void }) => {
   const [filter, setFilter] = useState<'all' | 'expiring'>('all');
   
@@ -818,7 +1786,7 @@ function App() {
   const [activeTab, setActiveTab] = useState<'portfolio' | 'analytics' | 'reports'>('portfolio');
   const [darkMode, setDarkMode] = useState(true);
   const [showNotifications, setShowNotifications] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
+  const [showSettingsPage, setShowSettingsPage] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
   
   // Modals
@@ -859,12 +1827,119 @@ function App() {
     { id: 3, title: 'Market Alert', message: 'Industrial cap rates compressed 15bps', time: '1d ago', type: 'info' },
   ];
 
+  // Render main content based on active tab
+  const renderContent = () => {
+    if (showSettingsPage) {
+      return <SettingsPage darkMode={darkMode} setDarkMode={setDarkMode} showToast={showToast} />;
+    }
+
+    switch (activeTab) {
+      case 'analytics':
+        return <AnalyticsPage darkMode={darkMode} />;
+      case 'reports':
+        return <ReportsPage darkMode={darkMode} showToast={showToast} />;
+      default:
+        return (
+          <>
+            {/* Portfolio Summary Banner */}
+            <div className={`bg-gradient-to-r ${darkMode ? 'from-blue-500/10 via-purple-500/10 to-pink-500/10 border-[#2a2a3a]' : 'from-blue-50 via-purple-50 to-pink-50 border-gray-200'} border rounded-xl p-6 mb-8`}>
+              <div className="flex justify-between items-start">
+                <div>
+                  <p className={`text-sm mb-1 ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>Total Portfolio Value</p>
+                  <h2 className="text-4xl font-bold">${(portfolioData.totalValue / 1000000).toFixed(0)}M</h2>
+                  <p className="text-emerald-400 text-sm mt-1 flex items-center gap-1">
+                    <ArrowUpRight className="w-4 h-4" />
+                    +4.2% YTD
+                  </p>
+                </div>
+                <div className="flex gap-8">
+                  <div className="text-right">
+                    <p className={`text-xs ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>Properties</p>
+                    <p className="text-2xl font-bold">{portfolioData.properties}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className={`text-xs ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>Total Sq Ft</p>
+                    <p className="text-2xl font-bold">{(portfolioData.totalSqFt / 1000).toFixed(0)}K</p>
+                  </div>
+                  <div className="text-right">
+                    <p className={`text-xs ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>Occupancy</p>
+                    <p className="text-2xl font-bold text-emerald-400">{portfolioData.occupancy}%</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Executive Dashboard Metrics */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+              <MetricCard
+                title="Portfolio NOI"
+                value={`$${(portfolioData.totalNOI / 1000000).toFixed(2)}M`}
+                subValue="annually"
+                icon={DollarSign}
+                trend="up"
+                trendValue="+3.2% MoM"
+                accentColor="green"
+              />
+              <MetricCard
+                title="Cap Rate"
+                value={`${portfolioData.capRate}%`}
+                icon={PieChart}
+                trend="down"
+                trendValue="-15 bps"
+                accentColor="blue"
+              />
+              <MetricCard
+                title="WALT"
+                value={`${portfolioData.walt} yrs`}
+                subValue="weighted avg"
+                icon={Clock}
+                accentColor="yellow"
+              />
+              <MetricCard
+                title="Loan Balance"
+                value={`$${(portfolioData.loanBalance / 1000000).toFixed(1)}M`}
+                subValue="65% LTV"
+                icon={Shield}
+                accentColor="red"
+                onClick={() => setRefiModal(true)}
+              />
+            </div>
+
+            {/* Main Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Left Column */}
+              <div className="lg:col-span-2 space-y-6">
+                <PropertiesTable 
+                  onViewAll={() => setAllPropertiesModal(true)} 
+                  onSelectProperty={(prop) => setPropertyModal(prop)}
+                />
+                <AINarrative onViewSources={() => setSourcesModal(true)} />
+              </div>
+
+              {/* Right Column */}
+              <div className="space-y-6">
+                <RefiRiskGauge
+                  loanMaturity={portfolioData.loanMaturity}
+                  currentRate={portfolioData.currentRate}
+                  marketRate={portfolioData.marketRate}
+                  onViewDetails={() => setRefiModal(true)}
+                />
+                <DocumentUpload onUploadComplete={(data) => showToast(`Extracted ${(data as { extractedTenants: number }).extractedTenants} tenants successfully`, 'success')} />
+                <InvestorPortal onViewDetails={(inv) => setInvestorModal(inv)} />
+                <LeaseExpirations onViewLease={(lease) => setLeaseModal(lease)} />
+              </div>
+            </div>
+          </>
+        );
+    }
+  };
+
   return (
     <div className={`min-h-screen ${darkMode ? 'bg-[#0a0a0f] text-white' : 'bg-gray-50 text-gray-900'}`}>
       {/* Header */}
       <header className={`border-b ${darkMode ? 'border-[#2a2a3a] bg-[#0a0a0f]/80' : 'border-gray-200 bg-white/80'} backdrop-blur-sm sticky top-0 z-40`}>
         <div className="max-w-[1600px] mx-auto px-6 py-4 flex justify-between items-center">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 cursor-pointer" onClick={() => { setShowSettingsPage(false); setActiveTab('portfolio'); }}>
             <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
               <BarChart3 className="w-6 h-6 text-white" />
             </div>
@@ -889,12 +1964,12 @@ function App() {
           </div>
 
           <div className="flex items-center gap-2">
-            {['portfolio', 'analytics', 'reports'].map((tab) => (
+            {(['portfolio', 'analytics', 'reports'] as const).map((tab) => (
               <button
                 key={tab}
-                onClick={() => setActiveTab(tab as typeof activeTab)}
+                onClick={() => { setActiveTab(tab); setShowSettingsPage(false); }}
                 className={`px-4 py-2 text-sm capitalize transition-colors ${
-                  activeTab === tab 
+                  activeTab === tab && !showSettingsPage
                     ? 'text-blue-400' 
                     : darkMode ? 'text-[#a0a0b0] hover:text-white' : 'text-gray-500 hover:text-gray-900'
                 }`}
@@ -923,7 +1998,7 @@ function App() {
               </button>
               
               {showNotifications && (
-                <div className={`absolute right-0 mt-2 w-80 ${darkMode ? 'bg-[#12121a] border-[#2a2a3a]' : 'bg-white border-gray-200'} border rounded-lg shadow-xl`}>
+                <div className={`absolute right-0 mt-2 w-80 ${darkMode ? 'bg-[#12121a] border-[#2a2a3a]' : 'bg-white border-gray-200'} border rounded-lg shadow-xl z-50`}>
                   <div className={`p-3 border-b ${darkMode ? 'border-[#2a2a3a]' : 'border-gray-200'}`}>
                     <h3 className="font-semibold">Notifications</h3>
                   </div>
@@ -942,10 +2017,10 @@ function App() {
 
             {/* Settings */}
             <button 
-              onClick={() => setShowSettings(!showSettings)}
-              className={`p-2 rounded-lg transition-colors ${darkMode ? 'hover:bg-[#1a1a24]' : 'hover:bg-gray-100'}`}
+              onClick={() => setShowSettingsPage(!showSettingsPage)}
+              className={`p-2 rounded-lg transition-colors ${showSettingsPage ? 'bg-blue-500/20 text-blue-400' : darkMode ? 'hover:bg-[#1a1a24] text-[#a0a0b0]' : 'hover:bg-gray-100 text-gray-500'}`}
             >
-              <Settings className={`w-5 h-5 ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`} />
+              <Settings className="w-5 h-5" />
             </button>
 
             <button 
@@ -961,94 +2036,7 @@ function App() {
 
       {/* Main Content */}
       <main className="max-w-[1600px] mx-auto px-6 py-8">
-        {/* Portfolio Summary Banner */}
-        <div className={`bg-gradient-to-r ${darkMode ? 'from-blue-500/10 via-purple-500/10 to-pink-500/10 border-[#2a2a3a]' : 'from-blue-50 via-purple-50 to-pink-50 border-gray-200'} border rounded-xl p-6 mb-8`}>
-          <div className="flex justify-between items-start">
-            <div>
-              <p className={`text-sm mb-1 ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>Total Portfolio Value</p>
-              <h2 className="text-4xl font-bold">${(portfolioData.totalValue / 1000000).toFixed(0)}M</h2>
-              <p className="text-emerald-400 text-sm mt-1 flex items-center gap-1">
-                <ArrowUpRight className="w-4 h-4" />
-                +4.2% YTD
-              </p>
-            </div>
-            <div className="flex gap-8">
-              <div className="text-right">
-                <p className={`text-xs ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>Properties</p>
-                <p className="text-2xl font-bold">{portfolioData.properties}</p>
-              </div>
-              <div className="text-right">
-                <p className={`text-xs ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>Total Sq Ft</p>
-                <p className="text-2xl font-bold">{(portfolioData.totalSqFt / 1000).toFixed(0)}K</p>
-              </div>
-              <div className="text-right">
-                <p className={`text-xs ${darkMode ? 'text-[#a0a0b0]' : 'text-gray-500'}`}>Occupancy</p>
-                <p className="text-2xl font-bold text-emerald-400">{portfolioData.occupancy}%</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Executive Dashboard Metrics */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          <MetricCard
-            title="Portfolio NOI"
-            value={`$${(portfolioData.totalNOI / 1000000).toFixed(2)}M`}
-            subValue="annually"
-            icon={DollarSign}
-            trend="up"
-            trendValue="+3.2% MoM"
-            accentColor="green"
-          />
-          <MetricCard
-            title="Cap Rate"
-            value={`${portfolioData.capRate}%`}
-            icon={PieChart}
-            trend="down"
-            trendValue="-15 bps"
-            accentColor="blue"
-          />
-          <MetricCard
-            title="WALT"
-            value={`${portfolioData.walt} yrs`}
-            subValue="weighted avg"
-            icon={Clock}
-            accentColor="yellow"
-          />
-          <MetricCard
-            title="Loan Balance"
-            value={`$${(portfolioData.loanBalance / 1000000).toFixed(1)}M`}
-            subValue="65% LTV"
-            icon={Shield}
-            accentColor="red"
-            onClick={() => setRefiModal(true)}
-          />
-        </div>
-
-        {/* Main Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Left Column */}
-          <div className="lg:col-span-2 space-y-6">
-            <PropertiesTable 
-              onViewAll={() => setAllPropertiesModal(true)} 
-              onSelectProperty={(prop) => setPropertyModal(prop)}
-            />
-            <AINarrative onViewSources={() => setSourcesModal(true)} />
-          </div>
-
-          {/* Right Column */}
-          <div className="space-y-6">
-            <RefiRiskGauge
-              loanMaturity={portfolioData.loanMaturity}
-              currentRate={portfolioData.currentRate}
-              marketRate={portfolioData.marketRate}
-              onViewDetails={() => setRefiModal(true)}
-            />
-            <DocumentUpload onUploadComplete={(data) => showToast(`Extracted ${(data as { extractedTenants: number }).extractedTenants} tenants successfully`, 'success')} />
-            <InvestorPortal onViewDetails={(inv) => setInvestorModal(inv)} />
-            <LeaseExpirations onViewLease={(lease) => setLeaseModal(lease)} />
-          </div>
-        </div>
+        {renderContent()}
       </main>
 
       {/* Footer */}
