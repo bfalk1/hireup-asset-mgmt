@@ -1,7 +1,6 @@
 import { useState, useCallback } from 'react';
 import {
   Building2,
-  TrendingUp,
   AlertTriangle,
   Upload,
   FileText,
@@ -209,7 +208,7 @@ const RefiRiskGauge = ({
 const DocumentUpload = () => {
   const [isDragging, setIsDragging] = useState(false);
   const [uploadedFiles, setUploadedFiles] = useState<{ name: string; status: string; extractedData?: object }[]>([]);
-  const [processing, setProcessing] = useState(false);
+  const [, setProcessing] = useState(false);
 
   const handleDrag = useCallback((e: React.DragEvent) => {
     e.preventDefault();
